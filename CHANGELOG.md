@@ -9,6 +9,38 @@ Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 - Local vision AI that writes descriptions and tags for each image (fills the `ai_*` image fields already in the database).
 - AI image descriptions passed to the assistant as context.
 
+## [0.7.0] - 2026-11-27
+
+Web app, home server and more AI providers.
+
+### Added
+- **Web version.** The same app runs in a web browser, served by `server/server.cjs`. It reuses the
+  desktop app's data code and actions (`electron/handlers.cjs`), so the two can't drift apart.
+  - **On your home server** (e.g. Proxmox): password sign-in (30-day session cookie, slowed down after
+    5 wrong tries), image uploads with thumbnails, a daily database backup, and a Docker image
+    (`Dockerfile`, `docker-compose.yml`) or a systemd service. Step-by-step guide: [docs/SERVER.md](docs/SERVER.md).
+  - **On this computer:** `npm run web` opens the web app in your browser using the same library as the
+    Windows app. It's only reachable from this computer, so it needs no password.
+- **Connect the Windows app to your server** (File → Connect to Server…, or Preferences → Home server).
+  The window then shows the server's library; File → Disconnect switches back to this computer's.
+- **AI providers:** besides Ollama, the assistant can use **Anthropic (Claude)**, **OpenAI**, **Google Gemini**,
+  or any **OpenAI-compatible** service (OpenRouter, LM Studio, …). Choose it in **Preferences → AI**.
+  - Claude uses Anthropic's official SDK, defaults to Claude Opus 5.5, and has Anthropic's automatic
+    fallback turned on (if Claude declines a request, Anthropic retries it on a suitable fallback model).
+  - The model list comes live from the provider; "Check connection" shows whether the key works.
+- **API keys** are entered in Preferences → AI and shown only as "Saved ••••1234". On Windows they are
+  encrypted with your Windows account; on the server they stay in the server's settings file. Keys are
+  never sent to the browser.
+- A library can only be open in one program at a time (Windows app, local web app or server), which
+  prevents two of them overwriting each other's changes.
+- Tests for the server (sign-in, actions, uploads, file access, key privacy, local mode) and the library lock.
+
+### Changed
+- Preferences' AI section moved into its own panel (`AiSettings.jsx`) with provider, key, address and model.
+- The desktop app's actions now come from the shared `electron/handlers.cjs`; only desktop-only actions
+  (folders, file pickers, server connection) stay in `main.cjs`.
+- Dropping images onto a card goes through one shared helper for both the desktop and web versions.
+
 ## [0.6.0] - 2026-11-27
 
 Series and sequels.

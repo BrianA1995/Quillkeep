@@ -65,7 +65,31 @@ Images are copied to `images/<first 2 hash chars>/<sha256>.<ext>`, so identical 
 A file is deleted only when no image row references it any more. All paths are relative to the library folder,
 so moving the library only means copying the folder and updating `settings.json`.
 
+## Desktop, web and server
+
+```
+electron/handlers.cjs  every shared action (channel -> function), used by both hosts
+electron/main.cjs      desktop host: IPC + desktop-only actions (folders, file dialogs, server connection)
+server/server.cjs      web host: POST /api/call/<channel>, /api/upload, /files/<path>, sign-in, static dist/
+src/api.js             one client: IPC when window.storyApi exists, otherwise fetch to the server
+```
+
+- Settings: `settings-core.cjs` (shared file format, validation, key masking); `settings.cjs` adds the
+  desktop AppData location and safeStorage encryption for API keys. `publicSettings()` is the only
+  view the UI ever gets (keys replaced by `••••1234`).
+- Server sign-in: HMAC-signed HttpOnly, SameSite=Strict cookie (secret in `.session-secret`, bound to
+  the password). POSTs need an `X-Story: 1` header so other sites can't submit forms to it. Without a
+  password the server refuses to listen anywhere but 127.0.0.1 (`npm run web`).
+- `library.lock` holds the process id of the program that has the library open; sql.js keeps the
+  database in memory and writes it whole, so a second program would overwrite changes.
+- Desktop "Connect to Server" loads the server URL in the window with no preload, so server pages get
+  no access to the computer.
+
 ## AI assistant (electron/ai.cjs)
+
+Providers live in `electron/ai-providers.cjs`: each turns the shared chat messages into a JSON reply
+and lists models. Anthropic uses the official `@anthropic-ai/sdk` (beta messages with server-side
+fallback, effort `medium`, refusal handling); OpenAI/compatible, Gemini and Ollama use `fetch`.
 
 - Runs in the main process; `ai:ask` and `ai:apply` refuse while `aiEnabled` is false.
 - The prompt holds only the context entries, links among them, the writer's notes, the project name and

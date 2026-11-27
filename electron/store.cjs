@@ -657,6 +657,15 @@ function createStore(getLib) {
     db().tx(() => db().run('UPDATE entries SET primary_image_id = ? WHERE id = ?', [imageId, entryId]));
   }
 
+  // Thumbnails made after import (the web server makes them asynchronously).
+  function attachThumbnail(filePath, thumbPath, width, height) {
+    db().tx(() =>
+      db().run('UPDATE images SET thumb_path = ?, width = COALESCE(width, ?), height = COALESCE(height, ?) WHERE file_path = ? AND thumb_path IS NULL', [
+        thumbPath, width, height, filePath,
+      ])
+    );
+  }
+
   function getImage(id) {
     return requireRow('SELECT * FROM images WHERE id = ?', [id], 'Image');
   }
@@ -1039,7 +1048,7 @@ function createStore(getLib) {
     listCategories, createCategory, updateCategory, deleteCategory,
     listEntries, getEntry, createEntry, updateEntry, deleteEntry, reorderEntries,
     makeGlobal, copyEntry, linkGlobals, unlinkGlobal, availableGlobals,
-    importImages, updateImage, deleteImage, reorderImages, setPrimaryImage, getImage,
+    importImages, updateImage, deleteImage, reorderImages, setPrimaryImage, getImage, attachThumbnail,
     addLink, updateLink, removeLink, linkCandidates,
     setDetail, addCustomField, renameDetail, removeDetail, addSection, renameSection, removeSection,
     createGroup, updateGroup, deleteGroup, reorderGroups, setImageGroup,

@@ -1,0 +1,9 @@
+node_modules
+dist
+release
+data
+demo-art
+.git
+.env
+.env.*
+*.log

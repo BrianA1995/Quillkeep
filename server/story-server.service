@@ -1,0 +1,21 @@
+# systemd service for running the server without Docker (see docs/SERVER.md).
+#   sudo cp server/story-server.service /etc/systemd/system/
+#   sudo systemctl enable --now story-server
+[Unit]
+Description=AI Story Telling web server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=story
+WorkingDirectory=/opt/ai-story-telling
+EnvironmentFile=/etc/ai-story-telling.env
+Environment=STORY_DATA=/var/lib/ai-story-telling PORT=8080
+ExecStart=/usr/bin/node server/server.cjs
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/ai-story-telling
+
+[Install]
+WantedBy=multi-user.target

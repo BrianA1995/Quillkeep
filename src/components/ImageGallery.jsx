@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, imgUrl, pathForFile, VIEW_LABELS } from '../api.js';
+import { api, imgUrl, isWeb, VIEW_LABELS } from '../api.js';
 import { useDialogs } from './Dialogs.jsx';
 import { AutoField } from './Fields.jsx';
 import Lightbox from './Lightbox.jsx';
@@ -67,8 +67,8 @@ export default function ImageGallery({ entry, groupsConfig, onChange }) {
   const onDropFiles = (e) => {
     e.preventDefault();
     setDropActive(false);
-    const paths = [...e.dataTransfer.files].map((f) => pathForFile(f)).filter(Boolean);
-    if (paths.length) run(async () => report(await api.importImages(entry.id, paths, targetGroupId)));
+    const files = [...e.dataTransfer.files];
+    if (files.length) run(async () => report(await api.addImageFiles(entry.id, files, targetGroupId)));
   };
 
   const isFileDrag = (e) => [...e.dataTransfer.types].includes('Files');
@@ -306,8 +306,14 @@ export default function ImageGallery({ entry, groupsConfig, onChange }) {
               ★ {entry.primary_image_id === selected.id ? 'Main image' : 'Set as main image'}
             </button>
             <InfoTip text={HELP.mainImage} />
-            <button className="btn" onClick={() => api.showImageInFolder(selected.id).catch(dialogs.error)}>📂 Show in folder</button>
-            <button className="btn" onClick={() => api.openImageExternal(selected.id).catch(dialogs.error)}>↗ Open</button>
+            {isWeb ? (
+              <a className="btn" href={imgUrl(selected.file_path)} target="_blank" rel="noreferrer">↗ Open</a>
+            ) : (
+              <>
+                <button className="btn" onClick={() => api.showImageInFolder(selected.id).catch(dialogs.error)}>📂 Show in folder</button>
+                <button className="btn" onClick={() => api.openImageExternal(selected.id).catch(dialogs.error)}>↗ Open</button>
+              </>
+            )}
             <button className="btn btn-ghost-danger" onClick={removeSelected}>🗑 Remove</button>
           </div>
           <div className="meta">

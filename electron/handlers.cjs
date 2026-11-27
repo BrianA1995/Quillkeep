@@ -1,0 +1,101 @@
+// Every action the UI can ask for, by name. Shared by the desktop app (IPC)
+// and the web server (HTTP), which only add their own host-specific actions.
+function createHandlers({ store, settings, ai, notify = () => {} }) {
+  // AI assistant: refuses to run while switched off
+  const aiOn = () => {
+    const s = settings.load();
+    if (!s.aiEnabled) throw new Error('The AI assistant is switched off');
+    return s;
+  };
+
+  return {
+    'settings:set': (patch) => settings.update(patch),
+
+    'projects:list': () => store.listProjects(),
+    'projects:get': (id) => store.getProject(id),
+    'projects:create': (data) => store.createProject(data),
+    'projects:update': (id, data) => store.updateProject(id, data),
+    'projects:delete': (id) => store.deleteProject(id),
+    'projects:importFromBook': (target, source, ids, opts) => store.importFromBook(target, source, ids, opts),
+
+    'series:list': () => store.listSeries(),
+    'series:create': (data) => store.createSeries(data),
+    'series:update': (id, data) => store.updateSeries(id, data),
+    'series:delete': (id) => store.deleteSeries(id),
+    'series:reorderBooks': (ids) => store.reorderBooks(ids),
+
+    'categories:list': (projectId, opts) => store.listCategories(projectId, opts),
+    'categories:setHidden': (projectId, categoryId, hidden) => store.setCategoryHidden(projectId, categoryId, hidden),
+    'categories:applyPreset': (projectId, preset) => store.applyPreset(projectId, preset),
+    'categories:create': (data) => store.createCategory(data),
+    'categories:update': (id, data) => store.updateCategory(id, data),
+    'categories:delete': (id) => store.deleteCategory(id),
+
+    'entries:refOptions': (projectId, categoryId) => store.refOptions(projectId, categoryId),
+    'entries:list': (query) => store.listEntries(query),
+    'entries:get': (id) => store.getEntry(id),
+    'entries:create': (data) => store.createEntry(data),
+    'entries:update': (id, patch) => store.updateEntry(id, patch),
+    'entries:delete': (id) => store.deleteEntry(id),
+    'entries:reorder': (ids) => store.reorderEntries(ids),
+    'entries:makeGlobal': (id, projectId) => store.makeGlobal(id, projectId),
+    'entries:copy': (id, projectId) => store.copyEntry(id, projectId),
+    'entries:linkGlobals': (projectId, ids) => store.linkGlobals(projectId, ids),
+    'entries:unlinkGlobal': (id, projectId) => store.unlinkGlobal(id, projectId),
+    'entries:availableGlobals': (projectId) => store.availableGlobals(projectId),
+    'entries:profile': (id, opts) => store.entryProfile(id, opts),
+    'entries:profileText': (id) => store.entryProfileText(id),
+
+    'images:update': (id, patch) => store.updateImage(id, patch),
+    'images:delete': (id) => store.deleteImage(id),
+    'images:reorder': (entryId, ids) => store.reorderImages(entryId, ids),
+    'images:setPrimary': (entryId, imageId) => store.setPrimaryImage(entryId, imageId),
+    'images:setGroup': (imageId, groupId) => store.setImageGroup(imageId, groupId),
+
+    'templates:get': () => store.templates(),
+    'details:set': (entryId, sectionKey, fieldKey, value) => store.setDetail(entryId, sectionKey, fieldKey, value),
+    'details:addCustom': (entryId, sectionKey, label) => store.addCustomField(entryId, sectionKey, label),
+    'details:rename': (id, label) => store.renameDetail(id, label),
+    'details:remove': (id) => store.removeDetail(id),
+    'sections:add': (entryId, title) => store.addSection(entryId, title),
+    'sections:rename': (id, title) => store.renameSection(id, title),
+    'sections:remove': (id) => store.removeSection(id),
+    'groups:create': (entryId, name) => store.createGroup(entryId, name),
+    'groups:update': (id, patch) => store.updateGroup(id, patch),
+    'groups:delete': (id, opts) => store.deleteGroup(id, opts),
+    'groups:reorder': (entryId, ids) => store.reorderGroups(entryId, ids),
+
+    'story:data': (projectId) => store.storyData(projectId),
+    'story:create': (data) => store.createStoryNode(data),
+    'story:update': (id, patch) => store.updateStoryNode(id, patch),
+    'story:delete': (id) => store.deleteStoryNode(id),
+    'story:reorder': (ids) => store.reorderStoryNodes(ids),
+    'story:setTerm': (projectId, term, entryId) => store.setStoryTerm(projectId, term, entryId),
+    'story:removeTerm': (projectId, term) => store.removeStoryTerm(projectId, term),
+
+    'links:add': (fromId, toId, role) => store.addLink(fromId, toId, role),
+    'links:update': (id, role) => store.updateLink(id, role),
+    'links:remove': (id) => store.removeLink(id),
+    'links:candidates': (entryId, projectId) => store.linkCandidates(entryId, projectId),
+
+    'ai:status': () => ai.status(settings.load()),
+    'ai:ask': (request) => ai.ask(store, aiOn(), request),
+    'ai:apply': (projectId, proposals, selection) => {
+      aiOn();
+      const result = ai.apply(store, projectId, proposals, selection);
+      notify('data:changed', result);
+      return result;
+    },
+  };
+}
+
+// Same {ok, data} | {ok, error} reply shape for IPC and HTTP.
+async function runHandler(fn, args) {
+  try {
+    return { ok: true, data: await fn(...args) };
+  } catch (err) {
+    return { ok: false, error: err && err.message ? err.message : String(err) };
+  }
+}
+
+module.exports = { createHandlers, runHandler };

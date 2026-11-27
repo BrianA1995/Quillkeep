@@ -1,49 +1,36 @@
-// Persists app-level preferences (library location, theme) in the user's
-// AppData folder. The library itself lives wherever the user chooses.
-const fs = require('fs');
+// Desktop settings, stored in the user's AppData folder. API keys are encrypted
+// with Windows' per-user protection (Electron safeStorage). The library itself
+// lives wherever the user chooses.
 const path = require('path');
-const { app } = require('electron');
-
-const DEFAULTS = {
-  libraryPath: null, // resolved lazily so app.getPath is available
-  theme: 'book', // 'book' (Old Book, default) | 'light' | 'dark' | 'system'
-  gridSize: 'medium', // 'small' | 'medium' | 'large'
-  aiEnabled: false, // AI assistant switch: nothing is ever sent while off
-  aiProvider: 'ollama', // local models via Ollama
-  aiUrl: 'http://localhost:11434',
-  aiModel: 'llama3.1',
-};
-
-function settingsFile() {
-  return path.join(app.getPath('userData'), 'settings.json');
-}
+const { app, safeStorage } = require('electron');
+const { createSettings, publicSettings } = require('./settings-core.cjs');
 
 function defaultLibraryPath() {
   return path.join(app.getPath('documents'), 'AI Story Telling Library');
 }
 
-let cache = null;
+const secret = {
+  encrypt: (text) => (safeStorage.isEncryptionAvailable() ? `enc:${safeStorage.encryptString(text).toString('base64')}` : text),
+  decrypt: (text) => (text.startsWith('enc:') ? safeStorage.decryptString(Buffer.from(text.slice(4), 'base64')) : text),
+};
 
-function load() {
-  if (cache) return cache;
-  let stored = {};
-  try {
-    stored = JSON.parse(fs.readFileSync(settingsFile(), 'utf8'));
-  } catch {
-    // first run or unreadable file: fall back to defaults
+let impl = null;
+const settings = () => {
+  // created lazily so app.getPath is ready (and STORY_USER_DATA is applied)
+  if (!impl) {
+    impl = createSettings({
+      file: path.join(app.getPath('userData'), 'settings.json'),
+      defaults: { libraryPath: defaultLibraryPath() },
+      secret,
+    });
   }
-  cache = { ...DEFAULTS, ...stored };
-  if (!cache.libraryPath) cache.libraryPath = defaultLibraryPath();
-  return cache;
-}
+  return impl;
+};
 
-function save(patch) {
-  cache = { ...load(), ...patch };
-  fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
-  const tmp = settingsFile() + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(cache, null, 2));
-  fs.renameSync(tmp, settingsFile());
-  return cache;
-}
-
-module.exports = { load, save, defaultLibraryPath };
+module.exports = {
+  load: () => settings().load(),
+  save: (patch) => settings().save(patch),
+  update: (patch) => settings().update(patch),
+  publicSettings,
+  defaultLibraryPath,
+};

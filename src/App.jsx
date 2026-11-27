@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, onEvent } from './api.js';
+import { api, isWeb, onEvent } from './api.js';
 import { useDialogs } from './components/Dialogs.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import HomeView from './components/HomeView.jsx';
 import Workspace from './components/Workspace.jsx';
 import PreferencesModal from './components/PreferencesModal.jsx';
 import AiPanel from './components/AiPanel.jsx';
+import LoginView from './components/LoginView.jsx';
 
+// theme null = leave the page's theme alone
 function useTheme(theme) {
   useEffect(() => {
+    if (theme === null) return undefined;
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const apply = () => {
       const chosen = theme || 'book';
@@ -21,7 +24,21 @@ function useTheme(theme) {
   }, [theme]);
 }
 
+// The web version asks for the server password first.
 export default function App() {
+  const [authed, setAuthed] = useState(isWeb ? null : true);
+  useEffect(() => {
+    if (!isWeb) return undefined;
+    api.session().then((s) => setAuthed(!!s.authenticated)).catch(() => setAuthed(false));
+    return onEvent('auth:required', () => setAuthed(false));
+  }, []);
+  useTheme(authed ? null : 'book');
+  if (authed === null) return null;
+  if (!authed) return <LoginView onSignedIn={() => setAuthed(true)} />;
+  return <StoryApp onSignOut={() => api.logout().then(() => setAuthed(false))} />;
+}
+
+function StoryApp({ onSignOut }) {
   const dialogs = useDialogs();
   const [info, setInfo] = useState(null);
   const [projects, setProjects] = useState([]);
@@ -153,6 +170,21 @@ export default function App() {
     }
   }
 
+  async function connectServer() {
+    const values = await dialogs.form({
+      title: 'Connect to Server',
+      okLabel: 'Connect',
+      message: 'Show the library from your home server in this window. Your library on this computer stays as it is; switch back any time from Preferences → Disconnect.',
+      fields: [{ name: 'url', label: 'Server address', required: true, placeholder: 'http://192.168.1.50:8080' }],
+    });
+    if (!values) return;
+    try {
+      await api.connectServer(values.url); // the window reloads from the server
+    } catch (err) {
+      dialogs.error(err);
+    }
+  }
+
   // Menu events from the main process; the ref keeps handlers current.
   const handlers = useRef({});
   handlers.current = {
@@ -165,6 +197,7 @@ export default function App() {
       dialogs.toast(`Library now at ${path}`);
     },
     settingsChanged: () => loadInfo(),
+    connectServer,
     dataChanged: () => {
       setDataVersion((v) => v + 1);
       refresh();
@@ -176,6 +209,7 @@ export default function App() {
       onEvent('menu:preferences', () => handlers.current.preferences()),
       onEvent('library:changed', (p) => handlers.current.libraryChanged(p)),
       onEvent('settings:changed', () => handlers.current.settingsChanged()),
+      onEvent('menu:connectServer', () => handlers.current.connectServer()),
       onEvent('data:changed', () => handlers.current.dataChanged()),
     ];
     return () => offs.forEach((off) => off());
@@ -240,6 +274,11 @@ export default function App() {
       {showPrefs && info && (
         <PreferencesModal
           info={info}
+          onConnectServer={() => {
+            setShowPrefs(false);
+            connectServer();
+          }}
+          onSignOut={onSignOut}
           onClose={() => setShowPrefs(false)}
           onSettings={async (patch) => {
             try {

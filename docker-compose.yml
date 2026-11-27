@@ -1,0 +1,13 @@
+# AI Story Telling on your own server. Put the password in a file named .env
+# next to this one:   STORY_PASSWORD=choose-a-long-password
+services:
+  story:
+    build: .
+    image: ai-story-telling
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      STORY_PASSWORD: ${STORY_PASSWORD:?Set STORY_PASSWORD in .env}
+    volumes:
+      - ./data:/data # library, images, settings and backups live here

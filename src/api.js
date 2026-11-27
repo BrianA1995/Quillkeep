@@ -1,15 +1,62 @@
-// Thin wrapper over the preload bridge. Every call returns data or throws.
+// Every call returns data or throws. In the desktop app calls go over the
+// preload bridge; in a browser they go to the web server.
 const bridge = window.storyApi;
+export const isWeb = !bridge;
+
+// In the browser, events come from this page itself (e.g. after the AI changes cards).
+const listeners = {};
+const emit = (event, payload) => (listeners[event] || []).forEach((cb) => cb(payload));
+
+async function post(url, body, contentType = 'application/json') {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': contentType, 'X-Story': '1' }, body });
+  const data = await res.json().catch(() => ({ ok: false, error: `Server error ${res.status}` }));
+  if (res.status === 401 && data.auth) emit('auth:required');
+  return data;
+}
 
 async function call(channel, ...args) {
-  const res = await bridge.invoke(channel, ...args);
+  const res = bridge ? await bridge.invoke(channel, ...args) : await post(`api/call/${channel}`, JSON.stringify(args));
   if (!res.ok) throw new Error(res.error);
+  if (isWeb && channel === 'ai:apply') emit('data:changed', res.data);
   return res.data;
+}
+
+// Add image files (from a picker or a drop) to an entry.
+async function addImageFiles(entryId, files, groupId) {
+  if (bridge) return call('images:import', entryId, files.map((f) => bridge.pathForFile(f)).filter(Boolean), groupId);
+  const total = { imported: 0, errors: [] };
+  for (const file of files) {
+    const q = new URLSearchParams({ entryId, name: file.name, ...(groupId ? { groupId } : {}) });
+    const res = await post(`api/upload?${q}`, file, 'application/octet-stream');
+    if (res.ok) {
+      total.imported += res.data.imported;
+      total.errors.push(...res.data.errors);
+    } else total.errors.push(`${file.name}: ${res.error}`);
+  }
+  return total;
+}
+
+function chooseFiles() {
+  return new Promise((resolve) => {
+    const input = Object.assign(document.createElement('input'), { type: 'file', multiple: true, accept: 'image/*' });
+    input.addEventListener('change', () => resolve([...input.files]));
+    input.addEventListener('cancel', () => resolve([]));
+    input.click();
+  });
 }
 
 export const api = {
   appInfo: () => call('app:info'),
   setSettings: (patch) => call('settings:set', patch),
+  connectServer: (url) => call('desktop:connectServer', url),
+
+  // web server sign-in
+  session: () => fetch('api/session').then((r) => r.json()),
+  login: async (password) => {
+    const res = await post('api/login', JSON.stringify({ password }));
+    if (!res.ok) throw new Error(res.error);
+  },
+  logout: () => post('api/logout', '{}'),
   changeLibrary: () => call('library:change'),
   openLibraryFolder: () => call('library:openFolder'),
   backupLibrary: () => call('library:backup'),
@@ -40,8 +87,8 @@ export const api = {
   unlinkGlobal: (id, projectId) => call('entries:unlinkGlobal', id, projectId),
   availableGlobals: (projectId) => call('entries:availableGlobals', projectId),
 
-  pickImages: (entryId, groupId) => call('images:pick', entryId, groupId),
-  importImages: (entryId, paths, groupId) => call('images:import', entryId, paths, groupId),
+  pickImages: async (entryId, groupId) => (bridge ? call('images:pick', entryId, groupId) : addImageFiles(entryId, await chooseFiles(), groupId)),
+  addImageFiles,
   setImageGroup: (imageId, groupId) => call('images:setGroup', imageId, groupId),
 
   templates: () => call('templates:get'),
@@ -90,13 +137,17 @@ export const api = {
   linkCandidates: (entryId, projectId) => call('links:candidates', entryId, projectId),
 };
 
-export const onEvent = (event, cb) => bridge.on(event, cb);
-export const pathForFile = (file) => bridge.pathForFile(file);
+export function onEvent(event, cb) {
+  if (bridge) return bridge.on(event, cb);
+  (listeners[event] ||= []).push(cb);
+  return () => (listeners[event] = listeners[event].filter((x) => x !== cb));
+}
 
-// Library-relative path -> URL served by the main process.
+// Library-relative path -> URL (desktop: private protocol; browser: the server).
 export function imgUrl(rel) {
   if (!rel) return null;
-  return 'storyimg://lib/' + rel.split('/').map(encodeURIComponent).join('/');
+  const encoded = rel.split('/').map(encodeURIComponent).join('/');
+  return bridge ? `storyimg://lib/${encoded}` : `files/${encoded}`;
 }
 
 export const VIEW_LABELS = [

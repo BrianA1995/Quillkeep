@@ -33,6 +33,15 @@ function defaultImageTools() {
   };
 }
 
+function processAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err.code === 'EPERM';
+  }
+}
+
 class Library {
   static async open(root, imageTools) {
     const lib = new Library();
@@ -41,9 +50,31 @@ class Library {
     for (const dir of ['images', 'thumbs', 'backups']) {
       fs.mkdirSync(path.join(lib.root, dir), { recursive: true });
     }
+    lib.lock();
     lib.backupDatabase();
     lib.db = await Database.open(path.join(lib.root, 'library.db'));
     return lib;
+  }
+
+  // Only one program may have a library open: the database lives in memory and
+  // is written back whole, so two at once would overwrite each other's changes.
+  lock() {
+    const file = path.join(this.root, 'library.lock');
+    const other = Number.parseInt(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '', 10);
+    if (other && other !== process.pid && processAlive(other)) {
+      throw new Error('This library is already open in another AI Story Telling window or web server. Close that first.');
+    }
+    fs.writeFileSync(file, String(process.pid));
+    this.lockFile = file;
+  }
+
+  unlock() {
+    try {
+      if (this.lockFile && fs.readFileSync(this.lockFile, 'utf8') === String(process.pid)) fs.rmSync(this.lockFile, { force: true });
+    } catch {
+      // already gone
+    }
+    this.lockFile = null;
   }
 
   static isLibrary(dir) {
@@ -141,6 +172,7 @@ class Library {
   close() {
     if (this.db) this.db.close();
     this.db = null;
+    this.unlock();
   }
 }
 

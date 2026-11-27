@@ -2,8 +2,7 @@
 // asks the model for structured proposals, and validates every proposal so the
 // AI can never touch an entry outside that context. Nothing is written until
 // the user applies a proposal.
-const http = require('http');
-const https = require('https');
+const providers = require('./ai-providers.cjs');
 
 const SYSTEM = `You are a story-writing assistant inside a worldbuilding app.
 You can ONLY see and change the entries listed under CONTEXT. Never mention, change or link any other entry.
@@ -62,84 +61,12 @@ function buildMessages(store, { projectId, contextIds, notes, instruction, histo
   return messages;
 }
 
-function postJson(url, body, timeoutMs = 180000) {
-  return new Promise((resolve, reject) => {
-    const u = new URL(url);
-    const lib = u.protocol === 'https:' ? https : http;
-    const data = JSON.stringify(body);
-    const req = lib.request(
-      { hostname: u.hostname, port: u.port, path: u.pathname, method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) }, timeout: timeoutMs },
-      (res) => {
-        let text = '';
-        res.on('data', (c) => (text += c));
-        res.on('end', () => {
-          if (res.statusCode >= 400) return reject(new Error(`AI server error ${res.statusCode}: ${text.slice(0, 200)}`));
-          try {
-            resolve(JSON.parse(text));
-          } catch {
-            reject(new Error('AI server sent an unreadable response'));
-          }
-        });
-      }
-    );
-    req.on('timeout', () => req.destroy(new Error('The AI took too long to answer')));
-    req.on('error', (err) =>
-      reject(err.code === 'ECONNREFUSED' ? new Error('Could not reach the AI. Is Ollama running? (see Preferences → AI)') : err)
-    );
-    req.end(data);
-  });
-}
-
-function getJson(url) {
-  return new Promise((resolve, reject) => {
-    const u = new URL(url);
-    (u.protocol === 'https:' ? https : http)
-      .get(u, { timeout: 4000 }, (res) => {
-        let t = '';
-        res.on('data', (c) => (t += c));
-        res.on('end', () => {
-          try {
-            resolve(JSON.parse(t));
-          } catch {
-            reject(new Error('Bad response'));
-          }
-        });
-      })
-      .on('error', reject)
-      .on('timeout', function onTimeout() {
-        this.destroy(new Error('timeout'));
-      });
-  });
-}
-
-// Providers: currently local Ollama. Add more here (same signature).
-const PROVIDERS = {
-  async ollama(settings, messages) {
-    const res = await postJson(`${settings.aiUrl.replace(/\/$/, '')}/api/chat`, {
-      model: settings.aiModel,
-      messages,
-      stream: false,
-      format: 'json',
-      options: { temperature: 0.7, num_ctx: 16384 },
-    });
-    return res.message && res.message.content;
-  },
-};
-
-async function status(settings) {
-  try {
-    const tags = await getJson(`${settings.aiUrl.replace(/\/$/, '')}/api/tags`);
-    return { connected: true, models: (tags.models || []).map((m) => m.name) };
-  } catch {
-    return { connected: false, models: [] };
-  }
-}
-
 // Turn raw model output into safe proposals. Anything outside the context is dropped.
 function validate(store, raw, contextIds, projectId) {
   let parsed;
   try {
-    parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    // some models wrap JSON in a ```json fence
+    parsed = typeof raw === 'string' ? JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, '')) : raw;
   } catch {
     return { reply: String(raw || '').slice(0, 2000), proposals: [], rejected: ['The AI reply was not valid JSON.'] };
   }
@@ -217,10 +144,8 @@ function validate(store, raw, contextIds, projectId) {
 }
 
 async function ask(store, settings, request) {
-  const provider = PROVIDERS[settings.aiProvider];
-  if (!provider) throw new Error('No AI provider selected');
   for (const id of request.contextIds) store.getEntry(id); // throws if missing
-  const raw = await provider(settings, buildMessages(store, request));
+  const raw = await providers.chat(settings, buildMessages(store, request));
   return validate(store, raw, request.contextIds, request.projectId);
 }
 
@@ -257,4 +182,4 @@ function apply(store, projectId, proposals, selection) {
   return { created: Object.values(created), touched: [...new Set(touched)] };
 }
 
-module.exports = { ask, apply, status, validate, buildMessages };
+module.exports = { ask, apply, status: providers.status, validate, buildMessages };

@@ -6,6 +6,7 @@ const settings = require('./settings.cjs');
 const { Library, copyLibrary, IMAGE_EXTENSIONS, LIBRARY_ITEMS } = require('./library.cjs');
 const { createStore } = require('./store.cjs');
 const ai = require('./ai.cjs');
+const { createHandlers, runHandler } = require('./handlers.cjs');
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 // Testing hooks: run with an isolated profile and/or save a screenshot then quit.
@@ -153,13 +154,7 @@ async function backupLibrary() {
 
 // ---------- IPC ----------
 function handle(channel, fn) {
-  ipcMain.handle(channel, async (_event, ...args) => {
-    try {
-      return { ok: true, data: await fn(...args) };
-    } catch (err) {
-      return { ok: false, error: err && err.message ? err.message : String(err) };
-    }
-  });
+  ipcMain.handle(channel, (_event, ...args) => runHandler(fn, args));
 }
 
 function notify(channel, payload) {
@@ -167,131 +162,87 @@ function notify(channel, payload) {
 }
 
 function registerIpc() {
-  handle('app:info', () => ({
-    version: app.getVersion(),
-    libraryPath: library ? library.root : null,
-    settings: settings.load(),
-  }));
-  handle('settings:set', (patch) => {
-    const allowed = {};
-    if (['book', 'system', 'light', 'dark'].includes(patch.theme)) allowed.theme = patch.theme;
-    if (['small', 'medium', 'large'].includes(patch.gridSize)) allowed.gridSize = patch.gridSize;
-    if (typeof patch.aiEnabled === 'boolean') allowed.aiEnabled = patch.aiEnabled;
-    if (patch.aiProvider === 'ollama') allowed.aiProvider = patch.aiProvider;
-    if (typeof patch.aiUrl === 'string' && /^https?:\/\//.test(patch.aiUrl)) allowed.aiUrl = patch.aiUrl.trim();
-    if (typeof patch.aiModel === 'string' && patch.aiModel.trim()) allowed.aiModel = patch.aiModel.trim().slice(0, 100);
-    const saved = settings.save(allowed);
-    buildMenu();
-    return saved;
-  });
-  handle('library:change', async () => {
-    const result = await changeLibraryLocation();
-    if (result.changed) notify('library:changed', result.libraryPath);
-    return result;
-  });
-  handle('library:openFolder', () => shell.openPath(library.root));
-  handle('library:backup', () => backupLibrary());
-
-  handle('projects:list', () => store.listProjects());
-  handle('projects:get', (id) => store.getProject(id));
-  handle('projects:create', (data) => store.createProject(data));
-  handle('projects:update', (id, data) => store.updateProject(id, data));
-  handle('projects:delete', (id) => store.deleteProject(id));
-
-  handle('categories:list', (projectId, opts) => store.listCategories(projectId, opts));
-  handle('categories:setHidden', (projectId, categoryId, hidden) => store.setCategoryHidden(projectId, categoryId, hidden));
-  handle('categories:applyPreset', (projectId, preset) => store.applyPreset(projectId, preset));
-  handle('entries:refOptions', (projectId, categoryId) => store.refOptions(projectId, categoryId));
-  handle('categories:create', (data) => store.createCategory(data));
-  handle('categories:update', (id, data) => store.updateCategory(id, data));
-  handle('categories:delete', (id) => store.deleteCategory(id));
-
-  handle('entries:list', (query) => store.listEntries(query));
-  handle('entries:get', (id) => store.getEntry(id));
-  handle('entries:create', (data) => store.createEntry(data));
-  handle('entries:update', (id, patch) => store.updateEntry(id, patch));
-  handle('entries:delete', (id) => store.deleteEntry(id));
-  handle('entries:reorder', (ids) => store.reorderEntries(ids));
-  handle('entries:makeGlobal', (id, projectId) => store.makeGlobal(id, projectId));
-  handle('entries:copy', (id, projectId) => store.copyEntry(id, projectId));
-  handle('entries:linkGlobals', (projectId, ids) => store.linkGlobals(projectId, ids));
-  handle('entries:unlinkGlobal', (id, projectId) => store.unlinkGlobal(id, projectId));
-  handle('entries:availableGlobals', (projectId) => store.availableGlobals(projectId));
-
-  handle('images:pick', async (entryId, groupId) => {
-    const pick = await dialog.showOpenDialog(mainWindow, {
-      title: 'Add images',
-      properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'Images', extensions: IMAGE_EXTENSIONS.map((e) => e.slice(1)) }],
-    });
-    if (pick.canceled) return { imported: 0, errors: [] };
-    return store.importImages(entryId, pick.filePaths, groupId);
-  });
-  handle('images:import', (entryId, paths, groupId) => store.importImages(entryId, paths, groupId));
-  handle('images:setGroup', (imageId, groupId) => store.setImageGroup(imageId, groupId));
-
-  handle('templates:get', () => store.templates());
-
-  handle('series:list', () => store.listSeries());
-  handle('series:create', (data) => store.createSeries(data));
-  handle('series:update', (id, data) => store.updateSeries(id, data));
-  handle('series:delete', (id) => store.deleteSeries(id));
-  handle('series:reorderBooks', (ids) => store.reorderBooks(ids));
-  handle('projects:importFromBook', (target, source, ids, opts) => store.importFromBook(target, source, ids, opts));
-  handle('story:data', (projectId) => store.storyData(projectId));
-  handle('story:create', (data) => store.createStoryNode(data));
-  handle('story:update', (id, patch) => store.updateStoryNode(id, patch));
-  handle('story:delete', (id) => store.deleteStoryNode(id));
-  handle('story:reorder', (ids) => store.reorderStoryNodes(ids));
-  handle('story:setTerm', (projectId, term, entryId) => store.setStoryTerm(projectId, term, entryId));
-  handle('story:removeTerm', (projectId, term) => store.removeStoryTerm(projectId, term));
-
-  // AI assistant: refuses to run while switched off
-  const aiOn = () => {
-    const s = settings.load();
-    if (!s.aiEnabled) throw new Error('The AI assistant is switched off');
-    return s;
+  const shared = createHandlers({ store, settings, ai, notify });
+  // desktop-only actions (and desktop versions of a few shared ones)
+  const desktop = {
+    'app:info': () => ({
+      host: 'desktop',
+      version: app.getVersion(),
+      libraryPath: library ? library.root : null,
+      settings: settings.publicSettings(settings.load()),
+    }),
+    'settings:set': (patch) => {
+      const saved = shared['settings:set'](patch);
+      buildMenu();
+      return saved;
+    },
+    'desktop:connectServer': (url) => connectToServer(url),
+    'library:change': async () => {
+      const result = await changeLibraryLocation();
+      if (result.changed) notify('library:changed', result.libraryPath);
+      return result;
+    },
+    'library:openFolder': () => shell.openPath(library.root),
+    'library:backup': () => backupLibrary(),
+    'images:pick': async (entryId, groupId) => {
+      const pick = await dialog.showOpenDialog(mainWindow, {
+        title: 'Add images',
+        properties: ['openFile', 'multiSelections'],
+        filters: [{ name: 'Images', extensions: IMAGE_EXTENSIONS.map((e) => e.slice(1)) }],
+      });
+      if (pick.canceled) return { imported: 0, errors: [] };
+      return store.importImages(entryId, pick.filePaths, groupId);
+    },
+    'images:import': (entryId, paths, groupId) => store.importImages(entryId, paths, groupId),
+    'images:showInFolder': (id) => shell.showItemInFolder(library.abs(store.getImage(id).file_path)),
+    'images:openExternal': (id) => shell.openPath(library.abs(store.getImage(id).file_path)),
   };
-  handle('ai:status', () => ai.status(settings.load()));
-  handle('ai:ask', (request) => ai.ask(store, aiOn(), request));
-  handle('ai:apply', (projectId, proposals, selection) => {
-    aiOn();
-    const result = ai.apply(store, projectId, proposals, selection);
-    notify('data:changed', result);
-    return result;
-  });
-  handle('details:set', (entryId, sectionKey, fieldKey, value) => store.setDetail(entryId, sectionKey, fieldKey, value));
-  handle('details:addCustom', (entryId, sectionKey, label) => store.addCustomField(entryId, sectionKey, label));
-  handle('details:rename', (id, label) => store.renameDetail(id, label));
-  handle('details:remove', (id) => store.removeDetail(id));
-  handle('sections:add', (entryId, title) => store.addSection(entryId, title));
-  handle('sections:rename', (id, title) => store.renameSection(id, title));
-  handle('sections:remove', (id) => store.removeSection(id));
-  handle('groups:create', (entryId, name) => store.createGroup(entryId, name));
-  handle('groups:update', (id, patch) => store.updateGroup(id, patch));
-  handle('groups:delete', (id, opts) => store.deleteGroup(id, opts));
-  handle('groups:reorder', (entryId, ids) => store.reorderGroups(entryId, ids));
-  handle('entries:profile', (id, opts) => store.entryProfile(id, opts));
-  handle('entries:profileText', (id) => store.entryProfileText(id));
-  handle('images:update', (id, patch) => store.updateImage(id, patch));
-  handle('images:delete', (id) => store.deleteImage(id));
-  handle('images:reorder', (entryId, ids) => store.reorderImages(entryId, ids));
-  handle('images:setPrimary', (entryId, imageId) => store.setPrimaryImage(entryId, imageId));
-  handle('images:showInFolder', (id) => shell.showItemInFolder(library.abs(store.getImage(id).file_path)));
-  handle('images:openExternal', (id) => shell.openPath(library.abs(store.getImage(id).file_path)));
+  for (const [channel, fn] of Object.entries({ ...shared, ...desktop })) handle(channel, fn);
+}
 
-  handle('links:add', (fromId, toId, role) => store.addLink(fromId, toId, role));
-  handle('links:update', (id, role) => store.updateLink(id, role));
-  handle('links:remove', (id) => store.removeLink(id));
-  handle('links:candidates', (entryId, projectId) => store.linkCandidates(entryId, projectId));
+// ---------- Server connection ----------
+// When a server address is saved, the window shows that server's web app
+// instead of the library on this computer.
+async function connectToServer(raw) {
+  let url;
+  try {
+    url = new URL(String(raw || '').trim());
+    if (!/^https?:$/.test(url.protocol)) throw new Error();
+  } catch {
+    throw new Error('Enter the full address, e.g. http://192.168.1.50:8080');
+  }
+  const base = url.origin;
+  try {
+    const res = await fetch(`${base}/api/session`, { signal: AbortSignal.timeout(6000) });
+    const body = await res.json();
+    if (!body || body.app !== 'ai-story-telling') throw new Error();
+  } catch {
+    throw new Error(`No AI Story Telling server answered at ${base}.`);
+  }
+  settings.save({ serverUrl: base });
+  reopenWindow();
+  return { serverUrl: base };
+}
+
+function useLocalLibrary() {
+  settings.save({ serverUrl: '' });
+  reopenWindow();
+}
+
+function reopenWindow() {
+  const old = mainWindow;
+  buildMenu();
+  createWindow(); // new window first, so closing the old one doesn't quit the app
+  if (old && !old.isDestroyed()) old.destroy();
 }
 
 // ---------- Menu ----------
 function buildMenu() {
   const theme = settings.load().theme;
+  const remote = settings.load().serverUrl;
   const setTheme = (value) => {
     settings.save({ theme: value });
-    notify('settings:changed', settings.load());
+    notify('settings:changed', settings.publicSettings(settings.load()));
     buildMenu();
   };
   const template = [
@@ -302,6 +253,7 @@ function buildMenu() {
         { type: 'separator' },
         {
           label: 'Back Up Library…',
+          enabled: !remote,
           click: () => backupLibrary().catch((err) => dialog.showErrorBox('Backup failed', err.message)),
         },
         { type: 'separator' },
@@ -316,6 +268,7 @@ function buildMenu() {
         { type: 'separator' },
         {
           label: 'Change Library Location…',
+          enabled: !remote,
           click: async () => {
             try {
               const result = await changeLibraryLocation();
@@ -326,7 +279,11 @@ function buildMenu() {
             }
           },
         },
-        { label: 'Open Library Folder', click: () => library && shell.openPath(library.root) },
+        { label: 'Open Library Folder', enabled: !remote, click: () => library && shell.openPath(library.root) },
+        { type: 'separator' },
+        remote
+          ? { label: `Disconnect from ${remote} (use this computer's library)`, click: useLocalLibrary }
+          : { label: 'Connect to Server…', click: () => notify('menu:connectServer') },
         { type: 'separator' },
         {
           label: 'Theme',
@@ -361,7 +318,7 @@ function buildMenu() {
             dialog.showMessageBox(mainWindow, {
               title: 'About',
               message: `AI Story Telling ${app.getVersion()}`,
-              detail: `Library: ${library ? library.root : 'none'}`,
+              detail: remote ? `Server: ${remote}` : `Library: ${library ? library.root : 'none'}`,
             }),
         },
       ],
@@ -372,6 +329,7 @@ function buildMenu() {
 
 // ---------- Window ----------
 function createWindow() {
+  const remote = settings.load().serverUrl;
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -381,7 +339,8 @@ function createWindow() {
     backgroundColor: settings.load().theme === 'dark' ? '#16161c' : '#efe4cc',
     title: 'AI Story Telling',
     webPreferences: {
-      preload: path.join(__dirname, 'preload.cjs'),
+      // the server's pages get no access to this computer
+      preload: remote ? undefined : path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -390,9 +349,28 @@ function createWindow() {
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (!DEV_URL || !url.startsWith(DEV_URL)) event.preventDefault();
+    const allowed = remote || DEV_URL;
+    if (!allowed || !url.startsWith(allowed)) event.preventDefault();
   });
-  if (DEV_URL) mainWindow.loadURL(DEV_URL);
+  if (remote) {
+    const win = mainWindow;
+    win.webContents.on('did-fail-load', async (_e, _code, description, _url, isMainFrame) => {
+      if (!isMainFrame) return;
+      const { response } = await dialog.showMessageBox(win, {
+        type: 'warning',
+        title: 'Server unavailable',
+        message: `Could not reach your story server:\n${remote}`,
+        detail: description,
+        buttons: ['Try Again', "Use This Computer's Library", 'Quit'],
+        defaultId: 0,
+        cancelId: 2,
+      });
+      if (response === 0) win.loadURL(remote);
+      else if (response === 1) useLocalLibrary();
+      else app.quit();
+    });
+    mainWindow.loadURL(remote);
+  } else if (DEV_URL) mainWindow.loadURL(DEV_URL);
   else mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   if (SMOKE_SCREENSHOT) {
     mainWindow.webContents.once('did-finish-load', () => {
@@ -429,6 +407,11 @@ app.whenReady().then(async () => {
   registerIpc();
   buildMenu();
   createWindow();
+});
+
+// release the library lock however the app ends
+app.on('will-quit', () => {
+  if (library) library.unlock();
 });
 
 app.on('window-all-closed', () => {

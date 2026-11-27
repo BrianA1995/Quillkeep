@@ -39,12 +39,23 @@ npm run dev        # run with live reload while developing
 npm start          # build the UI and run the app
 npm test           # run the data-layer tests
 npm run dist       # build a Windows installer into release\
+npm run web        # use it as a web app in your browser on this computer
 ```
+
+## Web app and home server
+
+- **On this computer:** close the Windows app and run `npm run web`. It opens in your browser at
+  `http://localhost:5180`, using the same library, and can't be reached from other machines.
+- **On your server (e.g. Proxmox):** run it with Docker and a password, then use it from any browser
+  or connect the Windows app to it (File → Connect to Server…). See [docs/SERVER.md](docs/SERVER.md).
 
 ## AI assistant (optional)
 
-1. Install [Ollama](https://ollama.com/) and run `ollama pull llama3.1` (or another model).
-2. Flip the **AI Assistant** switch in the sidebar. Pick the model in **Preferences** if needed.
+1. Choose a provider in **Preferences → AI**:
+   - **Ollama** (free, private): install [Ollama](https://ollama.com/) and run `ollama pull llama3.1`.
+   - **Anthropic (Claude)**, **OpenAI** or **Google Gemini**: paste an API key from that company.
+   - Any **OpenAI-compatible** service (OpenRouter, LM Studio, …): enter its address and key.
+2. Flip the **AI Assistant** switch in the sidebar and pick a model.
 3. Open a project, add the entries you want it to work with to **Context**, and tell it what you want.
 
 ## Demo story
