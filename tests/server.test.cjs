@@ -74,6 +74,10 @@ test('shared actions, image upload and file serving work over HTTP', async (t) =
   assert.strictEqual((await raw('/files/..%2fsettings.json')).status, 404);
   assert.ok(!(await req('/settings.json')).text.includes('aiKeys')); // only the app's own files are served
   assert.match((await call('library:change')).json.error, /desktop app/);
+  // a left-out argument keeps the action's default instead of becoming null
+  const cats = await req('/api/call/categories:list', { method: 'POST', body: JSON.stringify([project.id, { $undefined: true }]) });
+  assert.strictEqual(cats.json.ok, true, cats.json.error);
+  assert.ok(cats.json.data.length > 0);
   assert.strictEqual((await call('entries:get', 'missing')).json.ok, false);
 });
 

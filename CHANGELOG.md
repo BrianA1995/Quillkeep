@@ -9,6 +9,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 - Local vision AI that writes descriptions and tags for each image (fills the `ai_*` image fields already in the database).
 - AI image descriptions passed to the assistant as context.
 
+## [0.7.1] - 2026-11-27
+
+### Fixed
+- Web version: opening a project showed a stack of "Cannot read properties of null (reading 'includeHidden')"
+  messages. Arguments left out by the page reached the server as `null`, which skipped the action's
+  defaults; they now arrive as left out, exactly like in the Windows app.
+- Web version: when the page can't reach the app (e.g. the `npm run web` window was closed) it now says
+  so instead of "Failed to fetch".
+
 ## [0.7.0] - 2026-11-27
 
 Web app, home server and more AI providers.

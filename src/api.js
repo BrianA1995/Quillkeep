@@ -8,14 +8,23 @@ const listeners = {};
 const emit = (event, payload) => (listeners[event] || []).forEach((cb) => cb(payload));
 
 async function post(url, body, contentType = 'application/json') {
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': contentType, 'X-Story': '1' }, body });
+  let res;
+  try {
+    res = await fetch(url, { method: 'POST', headers: { 'Content-Type': contentType, 'X-Story': '1' }, body });
+  } catch {
+    throw new Error('Can’t reach AI Story Telling. If you started it with "npm run web", check that window is still running.');
+  }
   const data = await res.json().catch(() => ({ ok: false, error: `Server error ${res.status}` }));
   if (res.status === 401 && data.auth) emit('auth:required');
   return data;
 }
 
+// JSON turns a left-out argument (undefined) into null, which would skip the
+// action's defaults. Mark them so the server can restore them (see server.cjs).
+const encodeArgs = (args) => JSON.stringify(args.map((a) => (a === undefined ? { $undefined: true } : a)));
+
 async function call(channel, ...args) {
-  const res = bridge ? await bridge.invoke(channel, ...args) : await post(`api/call/${channel}`, JSON.stringify(args));
+  const res = bridge ? await bridge.invoke(channel, ...args) : await post(`api/call/${channel}`, encodeArgs(args));
   if (!res.ok) throw new Error(res.error);
   if (isWeb && channel === 'ai:apply') emit('data:changed', res.data);
   return res.data;

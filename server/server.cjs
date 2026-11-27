@@ -38,6 +38,9 @@ try {
 
 const LOOPBACK = ['127.0.0.1', 'localhost', '::1'];
 
+// Left-out arguments arrive marked (see encodeArgs in src/api.js) so actions keep their defaults.
+const decodeArg = (a) => (a && typeof a === 'object' && a.$undefined === true && Object.keys(a).length === 1 ? undefined : a);
+
 async function startServer({ dataDir, libraryDir = null, password, port = 8080, host = '0.0.0.0', quiet = false }) {
   // Without a password the server only listens on this computer.
   const open = !password;
@@ -172,7 +175,7 @@ async function startServer({ dataDir, libraryDir = null, password, port = 8080, 
       const fn = handlers[p.slice('/api/call/'.length)];
       if (!fn) return send(res, 404, { ok: false, error: 'This is only available in the desktop app' });
       const args = JSON.parse((await readBody(req, MAX_JSON)).toString() || '[]');
-      return send(res, 200, await runHandler(fn, Array.isArray(args) ? args : []));
+      return send(res, 200, await runHandler(fn, Array.isArray(args) ? args.map(decodeArg) : []));
     }
 
     if (p === '/api/upload' && req.method === 'POST') {
