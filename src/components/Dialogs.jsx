@@ -72,6 +72,7 @@ function FormDialog({ dialog, close }) {
             ) : (
               <input
                 ref={i === 0 ? firstRef : null}
+                type={f.type === 'password' ? 'password' : 'text'}
                 value={values[f.name]}
                 placeholder={f.placeholder}
                 maxLength={f.maxLength}

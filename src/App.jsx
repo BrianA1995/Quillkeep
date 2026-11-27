@@ -170,6 +170,24 @@ function StoryApp({ onSignOut }) {
     }
   }
 
+  // Let other computers on the home network use this app's library in a browser.
+  async function shareWeb() {
+    const values = await dialogs.form({
+      title: 'Share on My Network',
+      okLabel: 'Start Sharing',
+      message: 'Other computers on your home network will be able to open your stories in a web browser while this app is open. Choose the password they sign in with.',
+      fields: [{ name: 'password', label: 'Password', required: true, type: 'password' }],
+    });
+    if (!values) return false;
+    try {
+      await api.shareWeb(values.password);
+      return true;
+    } catch (err) {
+      dialogs.error(err);
+      return false;
+    }
+  }
+
   async function connectServer() {
     const values = await dialogs.form({
       title: 'Connect to Server',
@@ -198,6 +216,7 @@ function StoryApp({ onSignOut }) {
     },
     settingsChanged: () => loadInfo(),
     connectServer,
+    shareWeb,
     dataChanged: () => {
       setDataVersion((v) => v + 1);
       refresh();
@@ -210,6 +229,7 @@ function StoryApp({ onSignOut }) {
       onEvent('library:changed', (p) => handlers.current.libraryChanged(p)),
       onEvent('settings:changed', () => handlers.current.settingsChanged()),
       onEvent('menu:connectServer', () => handlers.current.connectServer()),
+      onEvent('menu:shareWeb', () => handlers.current.shareWeb()),
       onEvent('data:changed', () => handlers.current.dataChanged()),
     ];
     return () => offs.forEach((off) => off());
@@ -279,6 +299,7 @@ function StoryApp({ onSignOut }) {
             connectServer();
           }}
           onSignOut={onSignOut}
+          onShareWeb={shareWeb}
           onClose={() => setShowPrefs(false)}
           onSettings={async (patch) => {
             try {

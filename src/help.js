@@ -57,6 +57,8 @@ export const HELP = {
     'Which AI writes for you. Ollama runs free on your own computer or server. Anthropic (Claude), OpenAI and Google Gemini need an API key from that company and charge per use.',
   aiKey: 'Stored on this computer, encrypted with your Windows account. It is never shown again in full.',
   aiKeyServer: 'Stored on your story server and used only from there; it is never sent back to the browser.',
+  webBrowser:
+    'The app can show this same library in a web browser. "Open in Browser" works on this computer only. "Share on My Network" lets phones, tablets and other computers at home open it too (with a password) while this app stays open.',
   server:
     'Run AI Story Telling on your own server (for example on Proxmox) to use it from any browser. The desktop app can connect to the same server, so everything stays in one library.',
   preset: 'Starts the project with the categories that fit the genre. You can change them any time from the project’s Categories button.',

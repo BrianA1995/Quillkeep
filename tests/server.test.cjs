@@ -100,7 +100,7 @@ test('the desktop preload allows exactly the shared actions plus desktop ones', 
   const src = fs.readFileSync(path.join(__dirname, '..', 'electron', 'preload.cjs'), 'utf8');
   const listed = [...src.slice(src.indexOf('CHANNELS'), src.indexOf('];')).matchAll(/'([\w:]+)'/g)].map((m) => m[1]);
   const shared = Object.keys(createHandlers({ store: {}, settings: {}, ai: {} }));
-  const desktop = ['app:info', 'desktop:connectServer', 'library:change', 'library:openFolder', 'library:backup', 'images:pick', 'images:import', 'images:showInFolder', 'images:openExternal'];
+  const desktop = ['app:info', 'desktop:connectServer', 'desktop:webStatus', 'desktop:openWeb', 'desktop:shareWeb', 'desktop:stopWeb', 'library:change', 'library:openFolder', 'library:backup', 'images:pick', 'images:import', 'images:showInFolder', 'images:openExternal'];
   assert.deepStrictEqual([...new Set(listed)].sort(), [...new Set([...shared, ...desktop])].sort());
 });
 

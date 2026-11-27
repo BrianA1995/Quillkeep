@@ -9,6 +9,7 @@
 //   HOST             default 0.0.0.0
 const http = require('http');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { Library } = require('../electron/library.cjs');
@@ -41,25 +42,45 @@ const LOOPBACK = ['127.0.0.1', 'localhost', '::1'];
 // Left-out arguments arrive marked (see encodeArgs in src/api.js) so actions keep their defaults.
 const decodeArg = (a) => (a && typeof a === 'object' && a.$undefined === true && Object.keys(a).length === 1 ? undefined : a);
 
-async function startServer({ dataDir, libraryDir = null, password, port = 8080, host = '0.0.0.0', quiet = false }) {
+// Actions that only read; anything else changes the library.
+const READ_ONLY = /:(list|get|data|status|refOptions|availableGlobals|candidates|profile|profileText)$|^app:info$/;
+
+// embedded: run inside the Windows app, sharing its open library, store and settings
+//   { store, library: () => Library, settings, onChange }
+async function startServer({ dataDir, libraryDir = null, password, port = 8080, host = '0.0.0.0', quiet = false, embedded = null }) {
   // Without a password the server only listens on this computer.
   const open = !password;
   if (open && !LOOPBACK.includes(host)) throw new Error('Set STORY_PASSWORD so the server is protected (or set HOST=127.0.0.1 to use it on this computer only).');
   const root = path.resolve(dataDir);
   fs.mkdirSync(root, { recursive: true });
-  const tmpDir = path.join(root, 'tmp');
+  const tmpDir = embedded ? path.join(os.tmpdir(), `story-upload-${process.pid}`) : path.join(root, 'tmp');
   fs.rmSync(tmpDir, { recursive: true, force: true });
   fs.mkdirSync(tmpDir, { recursive: true });
 
-  const libraryPath = path.resolve(libraryDir || path.join(root, 'library'));
-  const settings = createSettings({ file: path.join(root, 'settings.json'), defaults: { libraryPath } });
-  const lib = await Library.open(libraryPath, { makeThumbnail: () => null });
-  const store = createStore(() => lib);
+  let lib = null;
+  let store;
+  let settings;
+  if (embedded) {
+    ({ store, settings } = embedded);
+  } else {
+    const libraryPath = path.resolve(libraryDir || path.join(root, 'library'));
+    settings = createSettings({ file: path.join(root, 'settings.json'), defaults: { libraryPath } });
+    lib = await Library.open(libraryPath, { makeThumbnail: () => null });
+    store = createStore(() => lib);
+  }
+  const currentLib = () => (embedded ? embedded.library() : lib);
+  const changed = () => embedded && embedded.onChange && embedded.onChange();
   const handlers = {
     ...createHandlers({ store, settings, ai }),
-    'app:info': () => ({ host: 'web', local: open, version, libraryPath: open ? libraryPath : 'On the server', settings: publicSettings(settings.load()) }),
+    'app:info': () => ({
+      host: 'web',
+      local: open,
+      version,
+      libraryPath: open ? currentLib().root : 'On the server',
+      settings: publicSettings(settings.load()),
+    }),
   };
-  const backupTimer = setInterval(() => lib.backupDatabase(), 24 * 60 * 60 * 1000);
+  const backupTimer = setInterval(() => currentLib().backupDatabase(), 24 * 60 * 60 * 1000);
   backupTimer.unref();
 
   // ---------- sessions: signed cookie, invalidated when the password changes ----------
@@ -139,9 +160,9 @@ async function startServer({ dataDir, libraryDir = null, password, port = 8080, 
     for (const img of store.getEntry(entryId).images.filter((i) => !i.thumb_path)) {
       try {
         const rel = path.posix.join('thumbs', `${img.sha256}.jpg`);
-        const full = lib.abs(rel);
-        const meta = await sharp(lib.abs(img.file_path)).metadata();
-        if (!fs.existsSync(full)) await sharp(lib.abs(img.file_path)).rotate().resize({ width: 480, withoutEnlargement: true }).jpeg({ quality: 82 }).toFile(full);
+        const full = currentLib().abs(rel);
+        const meta = await sharp(currentLib().abs(img.file_path)).metadata();
+        if (!fs.existsSync(full)) await sharp(currentLib().abs(img.file_path)).rotate().resize({ width: 480, withoutEnlargement: true }).jpeg({ quality: 82 }).toFile(full);
         store.attachThumbnail(img.file_path, rel, meta.width, meta.height);
       } catch {
         // thumbnails are optional
@@ -172,10 +193,13 @@ async function startServer({ dataDir, libraryDir = null, password, port = 8080, 
     if (isApi && !authed(req)) return send(res, 401, { ok: false, error: 'Please sign in', auth: true });
 
     if (p.startsWith('/api/call/') && req.method === 'POST') {
-      const fn = handlers[p.slice('/api/call/'.length)];
+      const channel = p.slice('/api/call/'.length);
+      const fn = handlers[channel];
       if (!fn) return send(res, 404, { ok: false, error: 'This is only available in the desktop app' });
       const args = JSON.parse((await readBody(req, MAX_JSON)).toString() || '[]');
-      return send(res, 200, await runHandler(fn, Array.isArray(args) ? args.map(decodeArg) : []));
+      const result = await runHandler(fn, Array.isArray(args) ? args.map(decodeArg) : []);
+      if (result.ok && !READ_ONLY.test(channel)) changed();
+      return send(res, 200, result);
     }
 
     if (p === '/api/upload' && req.method === 'POST') {
@@ -188,7 +212,10 @@ async function startServer({ dataDir, libraryDir = null, password, port = 8080, 
       try {
         fs.writeFileSync(path.join(dir, name), body);
         const result = await runHandler(() => store.importImages(entryId, [path.join(dir, name)], groupId), []);
-        if (result.ok) await makeThumbnails(entryId);
+        if (result.ok) {
+          await makeThumbnails(entryId);
+          changed();
+        }
         return send(res, 200, result);
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });
@@ -198,7 +225,7 @@ async function startServer({ dataDir, libraryDir = null, password, port = 8080, 
     if (p.startsWith('/files/') && req.method === 'GET') {
       let file;
       try {
-        file = lib.abs(p.slice('/files/'.length));
+        file = currentLib().abs(p.slice('/files/'.length));
       } catch {
         return send(res, 404, { ok: false, error: 'Not found' });
       }
@@ -219,15 +246,25 @@ async function startServer({ dataDir, libraryDir = null, password, port = 8080, 
       else res.end();
     });
   });
-  await new Promise((resolve) => server.listen(port, host, resolve));
+  try {
+    await new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(port, host, resolve);
+    });
+  } catch (err) {
+    clearInterval(backupTimer);
+    if (lib) lib.close();
+    throw err;
+  }
   const shownHost = LOOPBACK.includes(host) ? 'localhost' : host;
-  if (!quiet) console.log(`AI Story Telling ${version} on http://${shownHost}:${server.address().port} (library: ${libraryPath}${sharp ? '' : ', no thumbnails'})`);
+  if (!quiet) console.log(`AI Story Telling ${version} on http://${shownHost}:${server.address().port} (library: ${currentLib().root}${sharp ? '' : ', no thumbnails'})`);
 
   const close = () =>
     new Promise((resolve) => {
       clearInterval(backupTimer);
       server.close(() => {
-        lib.close();
+        if (lib) lib.close();
+        fs.rmSync(tmpDir, { recursive: true, force: true });
         resolve();
       });
       server.closeAllConnections();

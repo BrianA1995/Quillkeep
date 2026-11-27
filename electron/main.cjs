@@ -7,6 +7,8 @@ const { Library, copyLibrary, IMAGE_EXTENSIONS, LIBRARY_ITEMS } = require('./lib
 const { createStore } = require('./store.cjs');
 const ai = require('./ai.cjs');
 const { createHandlers, runHandler } = require('./handlers.cjs');
+const os = require('os');
+const { startServer } = require('../server/server.cjs');
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 // Testing hooks: run with an isolated profile and/or save a screenshot then quit.
@@ -177,6 +179,10 @@ function registerIpc() {
       return saved;
     },
     'desktop:connectServer': (url) => connectToServer(url),
+    'desktop:webStatus': () => webStatus(),
+    'desktop:openWeb': () => openInBrowser(),
+    'desktop:shareWeb': (password) => shareOnNetwork(password),
+    'desktop:stopWeb': () => stopWeb(),
     'library:change': async () => {
       const result = await changeLibraryLocation();
       if (result.changed) notify('library:changed', result.libraryPath);
@@ -199,6 +205,90 @@ function registerIpc() {
   };
   for (const [channel, fn] of Object.entries({ ...shared, ...desktop })) handle(channel, fn);
 }
+
+// ---------- Web version from this app ----------
+// The app can serve the web version itself, sharing its open library, so a
+// browser (on this computer or, with a password, on the home network) sees
+// the same stories with no second program.
+let web = null;
+
+const lanAddresses = () =>
+  Object.values(os.networkInterfaces())
+    .flat()
+    .filter((a) => a && a.family === 'IPv4' && !a.internal)
+    .map((a) => a.address);
+
+function webStatus() {
+  return web ? { running: true, network: web.network, url: web.url, addresses: web.addresses } : { running: false };
+}
+
+async function stopWeb() {
+  if (web) {
+    const old = web;
+    web = null;
+    await old.close();
+    buildMenu();
+  }
+  return webStatus();
+}
+
+async function startWeb({ network = false, password = '' } = {}) {
+  if (settings.load().serverUrl) throw new Error('Disconnect from your server first.');
+  if (network && String(password).length < 4) throw new Error('Choose a password of at least 4 characters.');
+  await stopWeb();
+  const options = {
+    dataDir: path.join(app.getPath('userData'), 'web'),
+    password: network ? String(password) : undefined,
+    host: network ? '0.0.0.0' : '127.0.0.1',
+    quiet: true,
+    embedded: {
+      store,
+      settings,
+      library: () => {
+        if (!library) throw new Error('No library is open');
+        return library;
+      },
+      onChange: () => notify('data:changed'),
+    },
+  };
+  let srv;
+  try {
+    srv = await startServer({ ...options, port: network ? 8080 : 5180 });
+  } catch (err) {
+    if (err.code !== 'EADDRINUSE') throw err;
+    srv = await startServer({ ...options, port: 0 }); // preferred port busy: any free one
+  }
+  web = {
+    close: srv.close,
+    network,
+    url: `http://localhost:${srv.port}`,
+    addresses: network ? lanAddresses().map((ip) => `http://${ip}:${srv.port}`) : [],
+  };
+  buildMenu();
+  return webStatus();
+}
+
+async function openInBrowser() {
+  if (!web) await startWeb();
+  await shell.openExternal(web.url);
+  return webStatus();
+}
+
+async function shareOnNetwork(password) {
+  const status = await startWeb({ network: true, password });
+  dialog.showMessageBox(mainWindow, {
+    type: 'info',
+    title: 'Sharing on your network',
+    message: 'Other computers on your home network can now open your stories in a web browser:',
+    detail:
+      `${status.addresses.join('\n') || status.url}\n\nThey sign in with the password you chose. ` +
+      'Sharing stops when you close this app (or choose File → Stop Web Sharing).\n\n' +
+      'If Windows asks whether to allow network access, choose Private networks.',
+  });
+  return status;
+}
+
+const runOrShow = (fn) => () => fn().catch((err) => dialog.showErrorBox('Web browser', err.message));
 
 // ---------- Server connection ----------
 // When a server address is saved, the window shows that server's web app
@@ -250,6 +340,10 @@ function buildMenu() {
       label: 'File',
       submenu: [
         { label: 'New Project…', accelerator: 'CmdOrCtrl+N', click: () => notify('menu:newProject') },
+        { type: 'separator' },
+        { label: 'Open in Web Browser', enabled: !remote, click: runOrShow(openInBrowser) },
+        { label: 'Share on My Network…', enabled: !remote, click: () => notify('menu:shareWeb') },
+        { label: web?.network ? 'Stop Web Sharing' : 'Stop Web Version', enabled: !!web, click: runOrShow(stopWeb) },
         { type: 'separator' },
         {
           label: 'Back Up Library…',
@@ -411,6 +505,7 @@ app.whenReady().then(async () => {
 
 // release the library lock however the app ends
 app.on('will-quit', () => {
+  if (web) web.close();
   if (library) library.unlock();
 });
 

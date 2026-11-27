@@ -58,6 +58,10 @@ export const api = {
   appInfo: () => call('app:info'),
   setSettings: (patch) => call('settings:set', patch),
   connectServer: (url) => call('desktop:connectServer', url),
+  webStatus: () => call('desktop:webStatus'),
+  openWeb: () => call('desktop:openWeb'),
+  shareWeb: (password) => call('desktop:shareWeb', password),
+  stopWeb: () => call('desktop:stopWeb'),
 
   // web server sign-in
   session: () => fetch('api/session').then((r) => r.json()),
