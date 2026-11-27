@@ -58,6 +58,10 @@ export const api = {
   reorderGroups: (entryId, ids) => call('groups:reorder', entryId, ids),
   entryProfile: (id, opts) => call('entries:profile', id, opts),
   entryProfileText: (id) => call('entries:profileText', id),
+
+  aiStatus: () => call('ai:status'),
+  aiAsk: (request) => call('ai:ask', request),
+  aiApply: (projectId, proposals, selection) => call('ai:apply', projectId, proposals, selection),
   updateImage: (id, patch) => call('images:update', id, patch),
   deleteImage: (id) => call('images:delete', id),
   reorderImages: (entryId, ids) => call('images:reorder', entryId, ids),

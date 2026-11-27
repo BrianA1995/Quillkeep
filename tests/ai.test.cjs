@@ -1,0 +1,83 @@
+// AI assistant safety tests: the AI can only see and change entries in its context.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { Library } = require('../electron/library.cjs');
+const { createStore } = require('../electron/store.cjs');
+const ai = require('../electron/ai.cjs');
+
+const tools = { makeThumbnail: () => ({ width: 10, height: 20, data: Buffer.from('t'), ext: '.jpg' }) };
+
+async function setup() {
+  const lib = await Library.open(fs.mkdtempSync(path.join(os.tmpdir(), 'story-ai-')), tools);
+  const s = createStore(() => lib);
+  const p = s.createProject({ name: 'Saga', preset: 'fantasy' });
+  const mk = (name) => s.createEntry({ projectId: p.id, categoryId: 'cat-characters', name });
+  return { lib, s, p, kael: mk('Kael'), borin: mk('Borin'), secret: mk('Secret Villain') };
+}
+
+test('prompt only contains entries in context', async () => {
+  const { lib, s, p, kael, borin, secret } = await setup();
+  s.setDetail(secret.id, 'personality', 'fears', 'SPIDERS-XYZ');
+  s.addLink(kael.id, secret.id, 'enemy');
+  s.addLink(kael.id, borin.id, 'nephew');
+  const msgs = ai.buildMessages(s, { projectId: p.id, contextIds: [kael.id, borin.id], notes: 'dark tone', instruction: 'hi' });
+  const text = msgs.map((m) => m.content).join('\n');
+  assert.ok(text.includes('Kael') && text.includes('Borin') && text.includes('dark tone'));
+  assert.ok(!text.includes('Secret Villain') && !text.includes('SPIDERS-XYZ'));
+  assert.ok(text.includes('nephew') && !text.includes('enemy'));
+  lib.close();
+});
+
+test('changes outside the context are blocked; approved ones are applied', async () => {
+  const { lib, s, p, kael, borin, secret } = await setup();
+  const raw = JSON.stringify({
+    reply: 'Done',
+    actions: [
+      { type: 'update', entry: kael.id, changes: [{ section: 'personality', field: 'fears', value: 'Fire' }, { section: 'nope', field: 'x', value: 1 }] },
+      { type: 'update', entry: secret.id, changes: [{ section: 'personality', field: 'fears', value: 'hacked' }] },
+      { type: 'link', from: borin.id, to: kael.id, role: 'uncle' },
+      { type: 'link', from: secret.id, to: kael.id, role: 'spy' },
+      { type: 'create', ref: 'new1', category: 'cat-characters', name: 'Aunt Hilde', summary: 'Borin’s wife', changes: [{ section: 'personality', field: 'traits', value: 'Kind, Stubborn' }] },
+      { type: 'link', from: 'new1', to: borin.id, role: 'wife' },
+    ],
+  });
+  const res = ai.validate(s, raw, [kael.id, borin.id], p.id);
+  assert.strictEqual(res.rejected.length, 3); // bad field, secret update, secret link
+  assert.deepStrictEqual(res.proposals.map((x) => x.type).sort(), ['create', 'link', 'link', 'update']);
+  const create = res.proposals.find((x) => x.type === 'create');
+  assert.deepStrictEqual(create.changes[0].value, ['Kind', 'Stubborn']);
+
+  const selection = Object.fromEntries(res.proposals.map((x) => [x.id, true]));
+  const out = ai.apply(s, p.id, res.proposals, selection);
+  assert.strictEqual(out.created.length, 1);
+  const k = s.getEntry(kael.id);
+  assert.ok(k.details.some((d) => d.field_key === 'fears' && d.value === 'Fire'));
+  assert.ok(k.backlinks.some((l) => l.role === 'uncle'));
+  assert.ok(!s.getEntry(secret.id).details.some((d) => d.value === 'hacked'));
+  assert.ok(s.getEntry(out.created[0]).links.some((l) => l.role === 'wife'));
+  lib.close();
+});
+
+test('unapproved create also skips its links; partial field approval', async () => {
+  const { lib, s, p, kael } = await setup();
+  const res = ai.validate(s, {
+    reply: '',
+    actions: [
+      { type: 'update', entry: kael.id, changes: [{ section: 'personality', field: 'fears', value: 'A' }, { section: 'personality', field: 'flaws', value: 'B' }] },
+      { type: 'create', ref: 'n', category: 'cat-characters', name: 'X' },
+      { type: 'link', from: 'n', to: kael.id, role: 'r' },
+    ],
+  }, [kael.id], p.id);
+  const upd = res.proposals.find((x) => x.type === 'update');
+  const link = res.proposals.find((x) => x.type === 'link');
+  ai.apply(s, p.id, res.proposals, { [upd.id]: [1], [link.id]: true });
+  const k = s.getEntry(kael.id);
+  assert.ok(!k.details.some((d) => d.value === 'A'));
+  assert.ok(k.details.some((d) => d.value === 'B'));
+  assert.strictEqual(k.backlinks.length, 0);
+  assert.strictEqual(s.listEntries({ projectId: p.id }).length, 3);
+  lib.close();
+});

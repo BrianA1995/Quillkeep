@@ -7,7 +7,27 @@ Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 
 ### Planned (next stage)
 - Local vision AI that writes descriptions and tags for each image (fills the `ai_*` image fields already in the database).
-- Story AI that uses entries, descriptions and scene links as context.
+- AI image descriptions passed to the assistant as context.
+
+## [0.4.0] - 2026-11-27
+
+AI assistant (optional, local) and a demo fantasy story.
+
+### Added
+- **AI on/off switch** in the left sidebar and in Preferences. Off by default; nothing is sent to any AI while off.
+- **AI Assistant panel** beside your story cards, powered by a local model through [Ollama](https://ollama.com/):
+  - **Context list**: the AI only sees and can only change the entries you add. The open entry is included
+    automatically (can be turned off); 📌 keeps an entry in context. Connections to entries outside the context
+    are not sent.
+  - Extra context / instructions box, remembered per project.
+  - Ask questions, create new entries (e.g. a character), update fields, or connect entries ("uncle of…").
+  - **Review before saving**: every proposed change is listed with before → after, each with a checkbox.
+    Attempts to touch anything outside the context are blocked and reported.
+  - Open cards refresh as soon as changes are applied; new entries have an "Open new entry" button and stay
+    fully editable like any other card.
+- Preferences → AI Assistant: Ollama address, model picker and connection check.
+- **Demo story "The Ember Crown"** (`npm run demo`) using every feature of the app, with placeholder art.
+- Tests for the AI context limits and approval handling.
 
 ## [0.3.0] - 2026-11-27
 

@@ -5,6 +5,7 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, net, shell } = requ
 const settings = require('./settings.cjs');
 const { Library, copyLibrary, IMAGE_EXTENSIONS, LIBRARY_ITEMS } = require('./library.cjs');
 const { createStore } = require('./store.cjs');
+const ai = require('./ai.cjs');
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 // Testing hooks: run with an isolated profile and/or save a screenshot then quit.
@@ -175,6 +176,10 @@ function registerIpc() {
     const allowed = {};
     if (['book', 'system', 'light', 'dark'].includes(patch.theme)) allowed.theme = patch.theme;
     if (['small', 'medium', 'large'].includes(patch.gridSize)) allowed.gridSize = patch.gridSize;
+    if (typeof patch.aiEnabled === 'boolean') allowed.aiEnabled = patch.aiEnabled;
+    if (patch.aiProvider === 'ollama') allowed.aiProvider = patch.aiProvider;
+    if (typeof patch.aiUrl === 'string' && /^https?:\/\//.test(patch.aiUrl)) allowed.aiUrl = patch.aiUrl.trim();
+    if (typeof patch.aiModel === 'string' && patch.aiModel.trim()) allowed.aiModel = patch.aiModel.trim().slice(0, 100);
     const saved = settings.save(allowed);
     buildMenu();
     return saved;
@@ -226,6 +231,21 @@ function registerIpc() {
   handle('images:setGroup', (imageId, groupId) => store.setImageGroup(imageId, groupId));
 
   handle('templates:get', () => store.templates());
+
+  // AI assistant: refuses to run while switched off
+  const aiOn = () => {
+    const s = settings.load();
+    if (!s.aiEnabled) throw new Error('The AI assistant is switched off');
+    return s;
+  };
+  handle('ai:status', () => ai.status(settings.load()));
+  handle('ai:ask', (request) => ai.ask(store, aiOn(), request));
+  handle('ai:apply', (projectId, proposals, selection) => {
+    aiOn();
+    const result = ai.apply(store, projectId, proposals, selection);
+    notify('data:changed', result);
+    return result;
+  });
   handle('details:set', (entryId, sectionKey, fieldKey, value) => store.setDetail(entryId, sectionKey, fieldKey, value));
   handle('details:addCustom', (entryId, sectionKey, label) => store.addCustomField(entryId, sectionKey, label));
   handle('details:rename', (id, label) => store.renameDetail(id, label));

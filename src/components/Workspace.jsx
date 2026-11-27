@@ -8,7 +8,7 @@ import ProjectCategoriesModal from './ProjectCategoriesModal.jsx';
 import InfoTip from './InfoTip.jsx';
 import { HELP } from '../help.js';
 
-export default function Workspace({ projectId, projects, onProjectsChanged, onLeave }) {
+export default function Workspace({ projectId, projects, onProjectsChanged, onLeave, onEntryChange, openRequest, dataVersion }) {
   const dialogs = useDialogs();
   const isGlobal = projectId === null;
   const [project, setProject] = useState(null);
@@ -21,6 +21,16 @@ export default function Workspace({ projectId, projects, onProjectsChanged, onLe
   const [builder, setBuilder] = useState(null); // { category } | null
   const [showManage, setShowManage] = useState(false);
   const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    onEntryChange?.(entryId);
+  }, [entryId, onEntryChange]);
+  useEffect(() => {
+    if (openRequest) setEntryId(openRequest.id);
+  }, [openRequest]);
+  useEffect(() => {
+    if (dataVersion) setTick((t) => t + 1);
+  }, [dataVersion]);
 
   const reload = useCallback(() => {
     setTick((t) => t + 1);
@@ -155,6 +165,7 @@ export default function Workspace({ projectId, projects, onProjectsChanged, onLe
         onBack={() => setEntryId(null)}
         onOpenEntry={setEntryId}
         onChanged={reload}
+        version={tick}
       />
     );
   }

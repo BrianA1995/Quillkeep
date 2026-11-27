@@ -15,10 +15,11 @@ const CHANNELS = [
   'sections:add', 'sections:rename', 'sections:remove',
   'groups:create', 'groups:update', 'groups:delete', 'groups:reorder',
   'entries:profile', 'entries:profileText',
+  'ai:status', 'ai:ask', 'ai:apply',
   'links:add', 'links:update', 'links:remove', 'links:candidates',
 ];
 
-const EVENTS = ['menu:newProject', 'menu:preferences', 'library:changed', 'settings:changed'];
+const EVENTS = ['menu:newProject', 'menu:preferences', 'library:changed', 'settings:changed', 'data:changed'];
 
 contextBridge.exposeInMainWorld('storyApi', {
   invoke: (channel, ...args) => {

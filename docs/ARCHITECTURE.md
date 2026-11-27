@@ -65,6 +65,15 @@ Images are copied to `images/<first 2 hash chars>/<sha256>.<ext>`, so identical 
 A file is deleted only when no image row references it any more. All paths are relative to the library folder,
 so moving the library only means copying the folder and updating `settings.json`.
 
+## AI assistant (electron/ai.cjs)
+
+- Runs in the main process; `ai:ask` and `ai:apply` refuse while `aiEnabled` is false.
+- The prompt holds only the context entries, links among them, the writer's notes, the project name and
+  description, and category/field keys.
+- The model replies with JSON actions (update, create, link). `validate` drops anything that targets an entry
+  outside the context or an unknown field. Nothing is written until the user applies it.
+- Providers live in `PROVIDERS` (currently Ollama). A non-local Ollama address would send context off the computer.
+
 ## Plan for the AI stage
 1. Add an `ai/` module in the main process that runs the local vision model.
 2. Queue images where `ai_description IS NULL`, then write `ai_description`, `ai_tags`, `ai_model` and `ai_described_at`.

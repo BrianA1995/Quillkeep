@@ -1,4 +1,7 @@
-export default function Sidebar({ projects, current, libraryPath, onHome, onGlobal, onProject, onNewProject, onPreferences }) {
+import InfoTip from './InfoTip.jsx';
+import { HELP } from '../help.js';
+
+export default function Sidebar({ projects, current, libraryPath, onHome, onGlobal, onProject, onNewProject, onPreferences, aiEnabled, onToggleAi }) {
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -32,6 +35,14 @@ export default function Sidebar({ projects, current, libraryPath, onHome, onGlob
         </div>
       </nav>
       <div className="sidebar-footer">
+        <div className="nav-item ai-toggle">
+          <span className="nav-icon">✨</span>
+          <span className="grow">AI Assistant <InfoTip text={HELP.aiSwitch} /></span>
+          <label className="switch" title={aiEnabled ? 'AI is on' : 'AI is off'}>
+            <input type="checkbox" checked={!!aiEnabled} onChange={onToggleAi} />
+            <span className="slider" />
+          </label>
+        </div>
         <button className="nav-item" onClick={onPreferences}>
           <span className="nav-icon">⚙️</span> Preferences
         </button>

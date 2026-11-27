@@ -8,6 +8,10 @@ const DEFAULTS = {
   libraryPath: null, // resolved lazily so app.getPath is available
   theme: 'book', // 'book' (Old Book, default) | 'light' | 'dark' | 'system'
   gridSize: 'medium', // 'small' | 'medium' | 'large'
+  aiEnabled: false, // AI assistant switch: nothing is ever sent while off
+  aiProvider: 'ollama', // local models via Ollama
+  aiUrl: 'http://localhost:11434',
+  aiModel: 'llama3.1',
 };
 
 function settingsFile() {

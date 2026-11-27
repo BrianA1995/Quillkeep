@@ -35,7 +35,7 @@ function LinkCard({ link, onOpen, onRole, onRemove }) {
   );
 }
 
-export default function EntryDetail({ entryId, projectId, categories, projects, onBack, onOpenEntry, onChanged }) {
+export default function EntryDetail({ entryId, projectId, categories, projects, onBack, onOpenEntry, onChanged, version }) {
   const dialogs = useDialogs();
   const [entry, setEntry] = useState(null);
   const [showLinkPicker, setShowLinkPicker] = useState(false);
@@ -43,7 +43,7 @@ export default function EntryDetail({ entryId, projectId, categories, projects, 
   const load = useCallback(() => api.getEntry(entryId).then(setEntry).catch(dialogs.error), [entryId, dialogs]);
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, version]);
 
   if (!entry) return <div className="page"><p className="muted">Loading…</p></div>;
 

@@ -5,6 +5,7 @@ import Sidebar from './components/Sidebar.jsx';
 import HomeView from './components/HomeView.jsx';
 import Workspace from './components/Workspace.jsx';
 import PreferencesModal from './components/PreferencesModal.jsx';
+import AiPanel from './components/AiPanel.jsx';
 
 function useTheme(theme) {
   useEffect(() => {
@@ -27,6 +28,20 @@ export default function App() {
   const [view, setView] = useState({ screen: 'home' });
   const [version, setVersion] = useState(0);
   const [showPrefs, setShowPrefs] = useState(false);
+  const [aiOpen, setAiOpen] = useState(true);
+  const [openEntryId, setOpenEntryId] = useState(null);
+  const [openRequest, setOpenRequest] = useState(null);
+  const [dataVersion, setDataVersion] = useState(0);
+  const aiEnabled = !!info?.settings?.aiEnabled;
+  const toggleAi = async () => {
+    try {
+      await api.setSettings({ aiEnabled: !aiEnabled });
+      setAiOpen(true);
+      loadInfo();
+    } catch (err) {
+      dialogs.error(err);
+    }
+  };
 
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
   const loadInfo = useCallback(() => api.appInfo().then(setInfo).catch(dialogs.error), [dialogs]);
@@ -88,6 +103,10 @@ export default function App() {
       dialogs.toast(`Library now at ${path}`);
     },
     settingsChanged: () => loadInfo(),
+    dataChanged: () => {
+      setDataVersion((v) => v + 1);
+      refresh();
+    },
   };
   useEffect(() => {
     const offs = [
@@ -95,6 +114,7 @@ export default function App() {
       onEvent('menu:preferences', () => handlers.current.preferences()),
       onEvent('library:changed', (p) => handlers.current.libraryChanged(p)),
       onEvent('settings:changed', () => handlers.current.settingsChanged()),
+      onEvent('data:changed', () => handlers.current.dataChanged()),
     ];
     return () => offs.forEach((off) => off());
   }, []);
@@ -112,6 +132,8 @@ export default function App() {
         onProject={(id) => setView({ screen: 'workspace', projectId: id })}
         onNewProject={newProject}
         onPreferences={() => setShowPrefs(true)}
+        aiEnabled={aiEnabled}
+        onToggleAi={toggleAi}
       />
       <main className="main">
         {view.screen === 'home' ? (
@@ -128,10 +150,25 @@ export default function App() {
             projects={projects}
             onProjectsChanged={refresh}
             onLeave={() => setView({ screen: 'home' })}
+            onEntryChange={setOpenEntryId}
+            openRequest={openRequest}
+            dataVersion={dataVersion}
             onOpenProject={(id) => setView({ screen: 'workspace', projectId: id })}
           />
         )}
       </main>
+      {aiEnabled && view.screen === 'workspace' && aiOpen && (
+        <AiPanel
+          key={view.projectId ?? 'global'}
+          projectId={view.projectId ?? null}
+          openEntryId={openEntryId}
+          onOpenEntry={(id) => setOpenRequest({ id, n: Date.now() })}
+          onClose={() => setAiOpen(false)}
+        />
+      )}
+      {aiEnabled && view.screen === 'workspace' && !aiOpen && (
+        <button className="ai-reopen" onClick={() => setAiOpen(true)} title="Show the AI assistant">✨</button>
+      )}
       {showPrefs && info && (
         <PreferencesModal
           info={info}

@@ -41,5 +41,10 @@ export const HELP = {
   backup: 'Saves a full copy of your library (database and images) to a folder you choose.',
   theme: 'How the app looks. Old Book is the default parchment and leather style.',
   cardSize: 'How big entry cards appear in the grids.',
+  ai:
+    'Your writing assistant. It only sees and changes the entries in its Context list, and nothing is saved until you approve it. Turn it off any time with the AI switch in the left sidebar.',
+  aiContext:
+    'The AI can only read and edit these entries. The one you have open is added automatically. Add others (e.g. two characters to make them related) with “Add entries”. Pin 📌 an entry to keep it in context.',
+  aiSwitch: 'Turns the AI assistant on or off. While it is off, nothing is sent to any AI.',
   preset: 'Starts the project with the categories that fit the genre. You can change them any time from the project’s Categories button.',
 };

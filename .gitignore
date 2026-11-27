@@ -7,3 +7,4 @@ release/
 .claude/settings.local.json
 Thumbs.db
 .DS_Store
+demo-art/
