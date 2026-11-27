@@ -10,24 +10,41 @@ function formatSize(bytes) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export default function ImageGallery({ entry, onChange }) {
+// groupsConfig (from the category template) names the image sets:
+// Outfits for characters, Areas for places, Shots for scenes, Variants for items.
+export default function ImageGallery({ entry, groupsConfig, onChange }) {
   const dialogs = useDialogs();
   const images = entry.images;
+  const groups = groupsConfig ? entry.groups : [];
+  const [activeGroup, setActiveGroup] = useState('all'); // 'all' | 'none' | group id
   const [selectedId, setSelectedId] = useState(entry.primary_image_id || images[0]?.id || null);
   const [lightbox, setLightbox] = useState(null);
   const [dragId, setDragId] = useState(null);
   const [dropActive, setDropActive] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const group = groups.find((g) => g.id === activeGroup) || null;
   useEffect(() => {
-    if (!images.some((i) => i.id === selectedId)) setSelectedId(entry.primary_image_id || images[0]?.id || null);
-  }, [images, selectedId, entry.primary_image_id]);
+    if (activeGroup !== 'all' && activeGroup !== 'none' && !group) setActiveGroup('all');
+  }, [activeGroup, group]);
 
-  const selected = images.find((i) => i.id === selectedId) || null;
-  const selectedIndex = images.findIndex((i) => i.id === selectedId);
+  const visible =
+    activeGroup === 'all' ? images : activeGroup === 'none' ? images.filter((i) => !i.group_id) : images.filter((i) => i.group_id === activeGroup);
+
+  useEffect(() => {
+    if (!visible.some((i) => i.id === selectedId)) {
+      const preferred = visible.find((i) => i.id === entry.primary_image_id);
+      setSelectedId((preferred || visible[0])?.id || null);
+    }
+  }, [visible, selectedId, entry.primary_image_id]);
+
+  const selected = visible.find((i) => i.id === selectedId) || null;
+  const selectedIndex = visible.findIndex((i) => i.id === selectedId);
+  const targetGroupId = group ? group.id : null;
+  const ungroupedCount = images.filter((i) => !i.group_id).length;
 
   function report(result) {
-    if (result.imported) dialogs.toast(`Added ${result.imported} image${result.imported === 1 ? '' : 's'}`);
+    if (result.imported) dialogs.toast(`Added ${result.imported} image${result.imported === 1 ? '' : 's'}${group ? ` to “${group.name}”` : ''}`);
     if (result.errors?.length) dialogs.toast(`Skipped: ${result.errors.join('; ')}`, 'error');
   }
 
@@ -43,23 +60,27 @@ export default function ImageGallery({ entry, onChange }) {
     }
   }
 
-  const addImages = () => run(async () => report(await api.pickImages(entry.id)));
+  const addImages = () => run(async () => report(await api.pickImages(entry.id, targetGroupId)));
 
   const onDropFiles = (e) => {
     e.preventDefault();
     setDropActive(false);
     const paths = [...e.dataTransfer.files].map((f) => pathForFile(f)).filter(Boolean);
-    if (paths.length) run(async () => report(await api.importImages(entry.id, paths)));
+    if (paths.length) run(async () => report(await api.importImages(entry.id, paths, targetGroupId)));
   };
 
   const isFileDrag = (e) => [...e.dataTransfer.types].includes('Files');
 
-  async function reorderTo(targetId) {
+  // Reorder within the visible set while keeping other images' positions.
+  function reorderTo(targetId) {
     if (!dragId || dragId === targetId) return;
-    const ids = images.map((i) => i.id).filter((id) => id !== dragId);
-    ids.splice(ids.indexOf(targetId), 0, dragId);
+    const visIds = visible.map((i) => i.id).filter((id) => id !== dragId);
+    visIds.splice(visIds.indexOf(targetId), 0, dragId);
+    const visSet = new Set(visIds);
+    let k = 0;
+    const full = images.map((i) => (visSet.has(i.id) ? visIds[k++] : i.id));
     setDragId(null);
-    run(() => api.reorderImages(entry.id, ids));
+    run(() => api.reorderImages(entry.id, full));
   }
 
   async function removeSelected() {
@@ -71,6 +92,35 @@ export default function ImageGallery({ entry, onChange }) {
     });
     if (ok) run(() => api.deleteImage(selected.id));
   }
+
+  async function newGroup() {
+    const values = await dialogs.form({
+      title: `New ${groupsConfig.singular}`,
+      okLabel: 'Create',
+      fields: [
+        { name: 'name', label: 'Name', required: true, placeholder: groupsConfig.singular === 'Outfit' ? 'e.g. Royal Gown, Battle Armor, Casual' : '' },
+        { name: 'description', label: groupsConfig.descriptionLabel || 'Description', type: 'textarea', placeholder: groupsConfig.descriptionPlaceholder },
+      ],
+    });
+    if (!values) return;
+    run(async () => {
+      const g = await api.createGroup(entry.id, values.name);
+      if (values.description.trim()) await api.updateGroup(g.id, { description: values.description });
+      setActiveGroup(g.id);
+    });
+  }
+
+  async function deleteGroup() {
+    const ok = await dialogs.confirm({
+      title: `Delete ${groupsConfig.singular}`,
+      danger: true,
+      okLabel: 'Delete',
+      message: `Delete “${group.name}”? Its ${group.image_count} image${group.image_count === 1 ? '' : 's'} will be kept as unassigned.`,
+    });
+    if (ok) run(() => api.deleteGroup(group.id));
+  }
+
+  const coverFor = (g) => images.find((i) => i.group_id === g.id);
 
   return (
     <section
@@ -86,6 +136,63 @@ export default function ImageGallery({ entry, onChange }) {
       }}
       onDrop={(e) => isFileDrag(e) && onDropFiles(e)}
     >
+      {groupsConfig && (
+        <div className="groups">
+          <div className="groups-head">
+            <h3>{groupsConfig.icon} {groupsConfig.plural}</h3>
+            <button className="btn btn-small" onClick={newGroup}>＋ New {groupsConfig.singular}</button>
+          </div>
+          <div className="group-tabs">
+            <button className={`group-tab ${activeGroup === 'all' ? 'active' : ''}`} onClick={() => setActiveGroup('all')}>
+              <span className="group-thumb">🖼️</span>
+              <span className="group-name">All images<span className="meta"> {images.length}</span></span>
+            </button>
+            {groups.map((g) => {
+              const cover = coverFor(g);
+              return (
+                <button key={g.id} className={`group-tab ${activeGroup === g.id ? 'active' : ''}`} onClick={() => setActiveGroup(g.id)} title={g.description || g.name}>
+                  <span className="group-thumb">
+                    {cover ? <img src={imgUrl(cover.thumb_path || cover.file_path)} alt="" /> : groupsConfig.icon}
+                  </span>
+                  <span className="group-name truncate">{g.name}<span className="meta"> {g.image_count}</span></span>
+                </button>
+              );
+            })}
+            {groups.length > 0 && ungroupedCount > 0 && (
+              <button className={`group-tab ${activeGroup === 'none' ? 'active' : ''}`} onClick={() => setActiveGroup('none')}>
+                <span className="group-thumb">❔</span>
+                <span className="group-name">Unassigned<span className="meta"> {ungroupedCount}</span></span>
+              </button>
+            )}
+          </div>
+          {groups.length === 0 && (
+            <p className="hint">
+              Create {groupsConfig.plural.toLowerCase()} to keep separate sets of images, e.g.{' '}
+              {groupsConfig.singular === 'Outfit' ? 'one per costume, each with its own front/back/side views.' : `one per ${groupsConfig.singular.toLowerCase()}.`}
+            </p>
+          )}
+          {group && (
+            <div className="group-editor" key={group.id}>
+              <div className="row">
+                <label className="field grow">
+                  <span>{groupsConfig.singular} name</span>
+                  <AutoField value={group.name} maxLength={80} onSave={(name) => run(() => api.updateGroup(group.id, { name }))} />
+                </label>
+                <button className="btn btn-ghost-danger btn-small align-end" onClick={deleteGroup}>🗑 Delete {groupsConfig.singular}</button>
+              </div>
+              <label className="field">
+                <span>{groupsConfig.descriptionLabel || 'Description'}</span>
+                <AutoField multiline rows={2} value={group.description} placeholder={groupsConfig.descriptionPlaceholder} onSave={(description) => run(() => api.updateGroup(group.id, { description }))} />
+              </label>
+              <label className="field">
+                <span>{groupsConfig.usageLabel || 'Notes'}</span>
+                <AutoField value={group.usage} placeholder={groupsConfig.usagePlaceholder} onSave={(usage) => run(() => api.updateGroup(group.id, { usage }))} />
+              </label>
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="gallery-main">
         {selected ? (
           <button className="gallery-stage" onClick={() => setLightbox(selectedIndex)} title="Click to view full screen">
@@ -95,14 +202,14 @@ export default function ImageGallery({ entry, onChange }) {
         ) : (
           <button className="gallery-empty" onClick={addImages} disabled={busy}>
             <span className="empty-icon">🖼️</span>
-            <strong>Add images</strong>
+            <strong>{group ? `Add images of “${group.name}”` : 'Add images'}</strong>
             <span className="muted">Click to browse, or drag files here. Add several views: front, side, close-up…</span>
           </button>
         )}
       </div>
 
       <div className="thumb-strip">
-        {images.map((img) => (
+        {visible.map((img) => (
           <button
             key={img.id}
             className={`thumb ${img.id === selectedId ? 'selected' : ''} ${dragId === img.id ? 'dragging' : ''}`}
@@ -121,7 +228,7 @@ export default function ImageGallery({ entry, onChange }) {
               }
             }}
             onClick={() => setSelectedId(img.id)}
-            onDoubleClick={() => setLightbox(images.indexOf(img))}
+            onDoubleClick={() => setLightbox(visible.indexOf(img))}
             title={img.view_label || img.original_name}
           >
             <img src={imgUrl(img.thumb_path || img.file_path)} alt="" loading="lazy" draggable={false} />
@@ -129,11 +236,11 @@ export default function ImageGallery({ entry, onChange }) {
             {img.view_label && <span className="thumb-label truncate">{img.view_label}</span>}
           </button>
         ))}
-        <button className="thumb thumb-add" onClick={addImages} disabled={busy} title="Add images">
+        <button className="thumb thumb-add" onClick={addImages} disabled={busy} title={group ? `Add images to “${group.name}”` : 'Add images'}>
           {busy ? '…' : '＋'}
         </button>
       </div>
-      {images.length > 1 && <p className="hint">Drag thumbnails to reorder. Double-click to view full screen.</p>}
+      {visible.length > 1 && <p className="hint">Drag thumbnails to reorder. Double-click to view full screen.</p>}
 
       {selected && (
         <div className="image-editor" key={selected.id}>
@@ -147,6 +254,17 @@ export default function ImageGallery({ entry, onChange }) {
                 onSave={(v) => run(() => api.updateImage(selected.id, { view_label: v }))}
               />
             </label>
+            {groupsConfig && groups.length > 0 && (
+              <label className="field grow">
+                <span>{groupsConfig.singular}</span>
+                <select value={selected.group_id || ''} onChange={(e) => run(() => api.setImageGroup(selected.id, e.target.value || null))}>
+                  <option value="">— None —</option>
+                  {groups.map((g) => (
+                    <option key={g.id} value={g.id}>{g.name}</option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
           <div className="chip-row">
             {VIEW_LABELS.slice(0, 10).map((l) => (
@@ -197,8 +315,8 @@ export default function ImageGallery({ entry, onChange }) {
         </div>
       )}
 
-      {lightbox !== null && images[lightbox] && (
-        <Lightbox images={images} index={lightbox} title={entry.name} onIndex={setLightbox} onClose={() => setLightbox(null)} />
+      {lightbox !== null && visible[lightbox] && (
+        <Lightbox images={visible} index={lightbox} title={group ? `${entry.name} · ${group.name}` : entry.name} onIndex={setLightbox} onClose={() => setLightbox(null)} />
       )}
     </section>
   );

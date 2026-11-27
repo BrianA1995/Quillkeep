@@ -9,6 +9,46 @@ Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 - Local vision AI that writes descriptions and tags for each image (fills the `ai_*` image fields already in the database).
 - Story AI that uses entries, descriptions and scene links as context.
 
+## [0.2.0] - 2026-11-27
+
+In-depth, organized profiles in place of the single "Description" box, plus Outfits for characters.
+
+### Added
+- **Structured profiles**: each category has its own set of collapsible sections ("buckets"), with
+  dropdowns, multi-pick chips and text fields:
+  - **Characters**: Overview, Basics (name, aliases, age, gender, pronouns, species, role, occupation, origin,
+    status), Appearance (build, height, hair, eyes, skin, face, marks, posture, voice…), Personality (traits,
+    temperament, moral compass, strengths, flaws, fears, desires, values, quirks, likes/dislikes, humor),
+    Behavior & Voice (speech style, catchphrases, social style, decision-making, conflict style, and reactions
+    under stress, when angry or happy, with strangers and with loved ones), Background, Skills & Abilities, Story Arc.
+  - **World & Locations**: Overview, Basics (type of place, located in, size, population, ruler, era), Look & Atmosphere
+    (mood chips, palette, lighting, sounds, smells, landmarks), Geography & Environment (terrain, climate,
+    plants, creatures), Culture & Society, History, Story Use.
+  - **Scenes**: Overview, Basics (chapter, POV, location, time of day, weather), Setting & Atmosphere,
+    Story Beats (opening, key events, turning point, closing), Characters in the Scene (goals, conflict,
+    emotions, outfits worn), Dialogue, Purpose & Presentation (story function, foreshadowing, shot type, pacing).
+  - **Items & Props**: Overview, Basics, Appearance (materials, condition, markings), Function & Powers, History & Lore.
+  - **Lore & Notes** and **custom categories** each get a template that fits them.
+- Every dropdown has a **"✎ Custom…"** option for values that aren't in the list.
+- **"＋ Add a detail"** in any section adds your own named field (e.g. "Favorite food").
+- **"＋ Section"** adds a whole custom section to an entry (e.g. "Magic", "Romance").
+- Section navigation chips with filled-in counts, a progress bar on each section, and Expand all / Collapse all.
+  The app remembers which sections you keep open for each category.
+- **Outfits** for characters: named outfits, each with its own images, a description (pieces, colors, materials) and
+  when they wear it. Images can be added straight into an outfit or moved between outfits.
+  The same feature appears as **Areas & Views** for places, **Shots & Panels** for scenes and **Variants & States** for items.
+- **📋 Copy Profile** copies every filled-in detail as neatly formatted text.
+- AI-ready profile access (`entries:profile`) that can return just the sections asked for
+  (e.g. only `personality` and `behavior`), along with outfits, their images and connections.
+- Search now also covers profile details and outfit names and descriptions.
+- Copying an entry to a project also copies its profile, custom sections and outfits.
+
+### Changed
+- The free-text **Description** box is replaced by the structured profile. Existing descriptions were moved
+  automatically into each entry's **Overview** section (database migration v2).
+- "Notes" is now "Notes & ideas" and sits below the profile. The one-line summary sits next to the category at the top.
+- The image panel stays in view while you scroll through a long profile.
+
 ## [0.1.0] - 2026-11-27
 
 First working version of the Windows desktop app.

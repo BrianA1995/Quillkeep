@@ -30,6 +30,20 @@ The renderer runs sandboxed with `contextIsolation` and no Node access. Every ac
 | `project_global_links` | Which global entries are used in which projects |
 | `images` | Many per entry: `file_path`, `thumb_path` (relative to the library), `view_label`, `caption`, `sort_order`, `sha256`, and **`ai_description`, `ai_tags`, `ai_model`, `ai_described_at`** reserved for vision AI |
 | `entry_links` | Relationships between entries (scene → characters) with a `role` |
+| `entry_details` | One row per filled-in profile field: `section_key` + `field_key` + `value` (lists are stored as JSON arrays). Custom fields use `field_key = 'custom-<id>'` plus a `label` |
+| `entry_sections` | Custom sections added to a single entry |
+| `image_groups` | Named image sets on an entry: Outfits / Areas / Shots / Variants. `images.group_id` points here |
+
+### Profile templates
+`electron/templates.cjs` defines the sections and fields for each category kind (`characters`, `world`,
+`scenes`, `items`, `lore`, `custom`), including the dropdown options and the name of each kind's image groups.
+Only filled-in fields are stored. **Never rename a field key**: add new keys instead, because the keys are
+saved in the database. If an entry changes category, details that don't fit the new template are kept and
+shown under "Other details".
+
+`store.entryProfile(id, { sections: ['personality', 'behavior'] })` returns only the requested sections,
+with labels and values, plus outfits (and their images' captions and AI descriptions) and connections. This
+is the function the AI stage should use to fetch focused context.
 | `schema_version` | Migration version. Add new migrations to the end of `MIGRATIONS` in `database.cjs` |
 
 ### Global vs project entries
@@ -46,4 +60,5 @@ so moving the library only means copying the folder and updating `settings.json`
 1. Add an `ai/` module in the main process that runs the local vision model.
 2. Queue images where `ai_description IS NULL`, then write `ai_description`, `ai_tags`, `ai_model` and `ai_described_at`.
 3. The UI already shows `ai_description` in the image panel, and search already covers it.
-4. Story AI can build its context from an entry, its images' captions and descriptions, and its `entry_links`.
+4. Story AI builds focused context with `entryProfile` (e.g. only `personality` + `behavior` to answer "how
+   would this character respond?", or `appearance` + one outfit's images to answer "what do they look like in this scene?").

@@ -9,6 +9,10 @@ AI features (a local vision model that describes images, and story AI) are the n
 ## Features
 
 - Projects with built-in and custom categories
+- In-depth, organized profiles: collapsible sections with dropdowns and trait chips, for characters (appearance,
+  personality, behavior & voice, background, abilities, story arc…), places, scenes, items and lore, plus your
+  own custom details and sections
+- **Outfits** for characters, each with its own set of images (also Areas for places, Shots for scenes, Variants for items)
 - Global Library shared by all projects (linked, so an edit shows up everywhere, or copied as a separate version)
 - Multi-image galleries with view labels, captions, reordering, a main image and a full-screen viewer
 - Drag and drop images from File Explorer

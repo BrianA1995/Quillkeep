@@ -9,7 +9,11 @@ const CHANNELS = [
   'entries:list', 'entries:get', 'entries:create', 'entries:update', 'entries:delete', 'entries:reorder',
   'entries:makeGlobal', 'entries:copy', 'entries:linkGlobals', 'entries:unlinkGlobal', 'entries:availableGlobals',
   'images:pick', 'images:import', 'images:update', 'images:delete', 'images:reorder', 'images:setPrimary',
-  'images:showInFolder', 'images:openExternal',
+  'images:showInFolder', 'images:openExternal', 'images:setGroup',
+  'templates:get', 'details:set', 'details:addCustom', 'details:rename', 'details:remove',
+  'sections:add', 'sections:rename', 'sections:remove',
+  'groups:create', 'groups:update', 'groups:delete', 'groups:reorder',
+  'entries:profile', 'entries:profileText',
   'links:add', 'links:update', 'links:remove', 'links:candidates',
 ];
 

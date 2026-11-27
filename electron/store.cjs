@@ -1,6 +1,7 @@
 // All story data operations. Every function works against the currently
 // open library (getLib() so the library can be swapped when the user moves it).
 const { randomUUID } = require('crypto');
+const { TEMPLATES, templateFor } = require('./templates.cjs');
 
 const now = () => new Date().toISOString();
 
@@ -167,8 +168,11 @@ function createStore(getLib) {
       const q = `%${search.trim()}%`;
       where.push(`(e.name LIKE ? OR e.summary LIKE ? OR e.description LIKE ? OR e.notes LIKE ? OR e.tags LIKE ?
         OR EXISTS (SELECT 1 FROM images i WHERE i.entry_id = e.id
-                   AND (i.caption LIKE ? OR i.view_label LIKE ? OR i.ai_description LIKE ?)))`);
-      params.push(q, q, q, q, q, q, q, q);
+                   AND (i.caption LIKE ? OR i.view_label LIKE ? OR i.ai_description LIKE ?))
+        OR EXISTS (SELECT 1 FROM entry_details d WHERE d.entry_id = e.id AND (d.value LIKE ? OR d.label LIKE ?))
+        OR EXISTS (SELECT 1 FROM image_groups g WHERE g.entry_id = e.id
+                   AND (g.name LIKE ? OR g.description LIKE ? OR g.usage LIKE ?)))`);
+      params.push(q, q, q, q, q, q, q, q, q, q, q, q, q);
     }
     return db()
       .all(`${ENTRY_SELECT} WHERE ${where.join(' AND ')} ORDER BY e.sort_order, e.name COLLATE NOCASE`, params)
@@ -178,6 +182,14 @@ function createStore(getLib) {
   function getEntry(id) {
     const entry = parseEntry(requireRow(`${ENTRY_SELECT} WHERE e.id = ?`, [id], 'Entry'));
     entry.images = db().all('SELECT * FROM images WHERE entry_id = ? ORDER BY sort_order, created_at', [id]);
+    entry.template_kind = TEMPLATES[entry.category_kind] ? entry.category_kind : 'custom';
+    entry.details = db().all('SELECT * FROM entry_details WHERE entry_id = ? ORDER BY sort_order, rowid', [id]);
+    entry.sections = db().all('SELECT * FROM entry_sections WHERE entry_id = ? ORDER BY sort_order, created_at', [id]);
+    entry.groups = db().all(
+      `SELECT g.*, (SELECT COUNT(*) FROM images i WHERE i.group_id = g.id) AS image_count
+       FROM image_groups g WHERE g.entry_id = ? ORDER BY g.sort_order, g.created_at`,
+      [id]
+    );
     entry.links = db().all(
       `SELECT l.id, l.role, l.to_entry_id AS entry_id, o.name, o.project_id, c.icon AS category_icon,
               c.name AS category_name, COALESCE(pi.thumb_path, pi.file_path) AS cover
@@ -313,16 +325,40 @@ function createStore(getLib) {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [newId, targetProjectId, categoryId, src.name, src.summary, src.description, src.notes, src.tags, src.sort_order, t, t]
       );
+      // custom sections, then profile details (remapping custom section ids)
+      const sectionMap = {};
+      for (const s of db().all('SELECT * FROM entry_sections WHERE entry_id = ?', [id])) {
+        sectionMap[s.id] = randomUUID();
+        db().run('INSERT INTO entry_sections (id, entry_id, title, sort_order, created_at) VALUES (?, ?, ?, ?, ?)', [
+          sectionMap[s.id], newId, s.title, s.sort_order, t,
+        ]);
+      }
+      for (const d of db().all('SELECT * FROM entry_details WHERE entry_id = ?', [id])) {
+        db().run(
+          `INSERT INTO entry_details (id, entry_id, section_key, field_key, label, value, sort_order, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          [randomUUID(), newId, sectionMap[d.section_key] || d.section_key, d.field_key, d.label, d.value, d.sort_order, t]
+        );
+      }
+      const groupMap = {};
+      for (const g of db().all('SELECT * FROM image_groups WHERE entry_id = ?', [id])) {
+        groupMap[g.id] = randomUUID();
+        db().run(
+          `INSERT INTO image_groups (id, entry_id, name, description, usage, sort_order, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [groupMap[g.id], newId, g.name, g.description, g.usage, g.sort_order, t]
+        );
+      }
       const images = db().all('SELECT * FROM images WHERE entry_id = ? ORDER BY sort_order', [id]);
       for (const img of images) {
         const imgId = randomUUID();
         db().run(
           `INSERT INTO images (id, entry_id, file_path, thumb_path, original_name, sha256, width, height, file_size,
-             view_label, caption, sort_order, ai_description, ai_tags, ai_model, ai_described_at, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             view_label, caption, sort_order, ai_description, ai_tags, ai_model, ai_described_at, created_at, group_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [imgId, newId, img.file_path, img.thumb_path, img.original_name, img.sha256, img.width, img.height,
             img.file_size, img.view_label, img.caption, img.sort_order, img.ai_description, img.ai_tags,
-            img.ai_model, img.ai_described_at, t]
+            img.ai_model, img.ai_described_at, t, img.group_id ? groupMap[img.group_id] || null : null]
         );
         if (img.id === src.primary_image_id) {
           db().run('UPDATE entries SET primary_image_id = ? WHERE id = ?', [imgId, newId]);
@@ -370,8 +406,9 @@ function createStore(getLib) {
   }
 
   // ---------- Images ----------
-  function importImages(entryId, paths) {
+  function importImages(entryId, paths, groupId = null) {
     const entry = requireRow('SELECT * FROM entries WHERE id = ?', [entryId], 'Entry');
+    if (groupId) requireRow('SELECT id FROM image_groups WHERE id = ? AND entry_id = ?', [groupId, entryId], 'Image group');
     const errors = [];
     const prepared = [];
     for (const p of paths) {
@@ -389,10 +426,10 @@ function createStore(getLib) {
           const id = randomUUID();
           order += 1;
           db().run(
-            `INSERT INTO images (id, entry_id, file_path, thumb_path, original_name, sha256, width, height, file_size, sort_order, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO images (id, entry_id, file_path, thumb_path, original_name, sha256, width, height, file_size, sort_order, created_at, group_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [id, entryId, meta.file_path, meta.thumb_path, meta.original_name, meta.sha256, meta.width, meta.height,
-              meta.file_size, order, now()]
+              meta.file_size, order, now(), groupId]
           );
           if (!primary) primary = id;
         }
@@ -443,6 +480,271 @@ function createStore(getLib) {
     return requireRow('SELECT * FROM images WHERE id = ?', [id], 'Image');
   }
 
+  // ---------- Structured profile (sections & details) ----------
+  function touchEntry(entryId) {
+    db().run('UPDATE entries SET updated_at = ? WHERE id = ?', [now(), entryId]);
+  }
+
+  function entryTemplate(entryId) {
+    const row = requireRow(
+      'SELECT e.id, c.kind FROM entries e JOIN categories c ON c.id = e.category_id WHERE e.id = ?',
+      [entryId],
+      'Entry'
+    );
+    return templateFor(row.kind);
+  }
+
+  // Checks that a section/field pair is valid for this entry.
+  function assertField(entryId, sectionKey, fieldKey) {
+    const isCustomField = fieldKey.startsWith('custom-');
+    const tplSection = entryTemplate(entryId).sections.find((s) => s.key === sectionKey);
+    if (tplSection) {
+      if (isCustomField || tplSection.fields.some((f) => f.key === fieldKey)) return;
+      // allow editing details kept from a previous category's template
+      if (db().get('SELECT 1 AS ok FROM entry_details WHERE entry_id = ? AND section_key = ? AND field_key = ?', [entryId, sectionKey, fieldKey])) return;
+      throw new Error(`Unknown field "${fieldKey}"`);
+    }
+    if (db().get('SELECT 1 AS ok FROM entry_sections WHERE id = ? AND entry_id = ?', [sectionKey, entryId])) {
+      if (isCustomField) return;
+      throw new Error('Custom sections only hold custom details');
+    }
+    if (db().get('SELECT 1 AS ok FROM entry_details WHERE entry_id = ? AND section_key = ? AND field_key = ?', [entryId, sectionKey, fieldKey])) return;
+    throw new Error(`Unknown section "${sectionKey}"`);
+  }
+
+  // Set one field's value. Empty template fields are removed; custom fields keep their row (and label).
+  function setDetail(entryId, sectionKey, fieldKey, value) {
+    assertField(entryId, sectionKey, fieldKey);
+    const text = Array.isArray(value) ? JSON.stringify(value.map((v) => String(v).trim()).filter(Boolean)) : String(value ?? '');
+    const empty = text.trim() === '' || text === '[]';
+    db().tx(() => {
+      const existing = db().get(
+        'SELECT * FROM entry_details WHERE entry_id = ? AND section_key = ? AND field_key = ?',
+        [entryId, sectionKey, fieldKey]
+      );
+      if (existing) {
+        if (empty && !fieldKey.startsWith('custom-')) db().run('DELETE FROM entry_details WHERE id = ?', [existing.id]);
+        else db().run('UPDATE entry_details SET value = ?, updated_at = ? WHERE id = ?', [empty ? '' : text, now(), existing.id]);
+      } else if (!empty) {
+        db().run(
+          `INSERT INTO entry_details (id, entry_id, section_key, field_key, value, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
+          [randomUUID(), entryId, sectionKey, fieldKey, text, now()]
+        );
+      }
+      touchEntry(entryId);
+    });
+  }
+
+  function addCustomField(entryId, sectionKey, label) {
+    if (!label || !label.trim()) throw new Error('Give the detail a name');
+    const fieldKey = `custom-${randomUUID()}`;
+    assertField(entryId, sectionKey, fieldKey);
+    const id = randomUUID();
+    db().tx(() => {
+      const max = db().get('SELECT COALESCE(MAX(sort_order), 0) AS m FROM entry_details WHERE entry_id = ?', [entryId]).m;
+      db().run(
+        `INSERT INTO entry_details (id, entry_id, section_key, field_key, label, value, sort_order, updated_at)
+         VALUES (?, ?, ?, ?, ?, '', ?, ?)`,
+        [id, entryId, sectionKey, fieldKey, label.trim(), max + 1, now()]
+      );
+      touchEntry(entryId);
+    });
+    return db().get('SELECT * FROM entry_details WHERE id = ?', [id]);
+  }
+
+  function renameDetail(detailId, label) {
+    if (!label || !label.trim()) throw new Error('Name cannot be empty');
+    requireRow('SELECT id FROM entry_details WHERE id = ?', [detailId], 'Detail');
+    db().tx(() => db().run('UPDATE entry_details SET label = ? WHERE id = ?', [label.trim(), detailId]));
+  }
+
+  function removeDetail(detailId) {
+    db().tx(() => db().run('DELETE FROM entry_details WHERE id = ?', [detailId]));
+  }
+
+  function addSection(entryId, title) {
+    if (!title || !title.trim()) throw new Error('Give the section a name');
+    requireRow('SELECT id FROM entries WHERE id = ?', [entryId], 'Entry');
+    const id = randomUUID();
+    db().tx(() => {
+      const max = db().get('SELECT COALESCE(MAX(sort_order), 0) AS m FROM entry_sections WHERE entry_id = ?', [entryId]).m;
+      db().run('INSERT INTO entry_sections (id, entry_id, title, sort_order, created_at) VALUES (?, ?, ?, ?, ?)', [
+        id, entryId, title.trim(), max + 1, now(),
+      ]);
+      touchEntry(entryId);
+    });
+    return db().get('SELECT * FROM entry_sections WHERE id = ?', [id]);
+  }
+
+  function renameSection(id, title) {
+    if (!title || !title.trim()) throw new Error('Name cannot be empty');
+    requireRow('SELECT id FROM entry_sections WHERE id = ?', [id], 'Section');
+    db().tx(() => db().run('UPDATE entry_sections SET title = ? WHERE id = ?', [title.trim(), id]));
+  }
+
+  function removeSection(id) {
+    const s = requireRow('SELECT * FROM entry_sections WHERE id = ?', [id], 'Section');
+    db().tx(() => {
+      db().run('DELETE FROM entry_details WHERE entry_id = ? AND section_key = ?', [s.entry_id, id]);
+      db().run('DELETE FROM entry_sections WHERE id = ?', [id]);
+    });
+  }
+
+  // ---------- Image groups (outfits / areas / shots / variants) ----------
+  function createGroup(entryId, name) {
+    if (!name || !name.trim()) throw new Error('Name is required');
+    requireRow('SELECT id FROM entries WHERE id = ?', [entryId], 'Entry');
+    const id = randomUUID();
+    db().tx(() => {
+      const max = db().get('SELECT COALESCE(MAX(sort_order), -1) AS m FROM image_groups WHERE entry_id = ?', [entryId]).m;
+      db().run('INSERT INTO image_groups (id, entry_id, name, sort_order, created_at) VALUES (?, ?, ?, ?, ?)', [
+        id, entryId, name.trim(), max + 1, now(),
+      ]);
+      touchEntry(entryId);
+    });
+    return db().get('SELECT * FROM image_groups WHERE id = ?', [id]);
+  }
+
+  function updateGroup(id, patch) {
+    const g = requireRow('SELECT * FROM image_groups WHERE id = ?', [id], 'Image group');
+    const name = patch.name !== undefined ? String(patch.name).trim() : g.name;
+    if (!name) throw new Error('Name is required');
+    db().tx(() =>
+      db().run('UPDATE image_groups SET name = ?, description = ?, usage = ? WHERE id = ?', [
+        name,
+        patch.description !== undefined ? String(patch.description) : g.description,
+        patch.usage !== undefined ? String(patch.usage) : g.usage,
+        id,
+      ])
+    );
+    return db().get('SELECT * FROM image_groups WHERE id = ?', [id]);
+  }
+
+  // Deleting a group keeps its images (they become ungrouped) unless deleteImages is true.
+  function deleteGroup(id, { deleteImages = false } = {}) {
+    requireRow('SELECT id FROM image_groups WHERE id = ?', [id], 'Image group');
+    const imgs = db().all('SELECT id FROM images WHERE group_id = ?', [id]);
+    if (deleteImages) {
+      for (const img of imgs) deleteImage(img.id);
+    }
+    db().tx(() => {
+      db().run('UPDATE images SET group_id = NULL WHERE group_id = ?', [id]);
+      db().run('DELETE FROM image_groups WHERE id = ?', [id]);
+    });
+  }
+
+  function reorderGroups(entryId, ids) {
+    db().tx(() =>
+      ids.forEach((id, i) => db().run('UPDATE image_groups SET sort_order = ? WHERE id = ? AND entry_id = ?', [i, id, entryId]))
+    );
+  }
+
+  function setImageGroup(imageId, groupId) {
+    const img = requireRow('SELECT * FROM images WHERE id = ?', [imageId], 'Image');
+    if (groupId) requireRow('SELECT id FROM image_groups WHERE id = ? AND entry_id = ?', [groupId, img.entry_id], 'Image group');
+    db().tx(() => db().run('UPDATE images SET group_id = ? WHERE id = ?', [groupId || null, imageId]));
+  }
+
+  // ---------- Profile for AI / export ----------
+  const displayValue = (v) => {
+    if (typeof v === 'string' && v.startsWith('[')) {
+      try {
+        return JSON.parse(v).join(', ');
+      } catch {
+        return v;
+      }
+    }
+    return v;
+  };
+
+  // Structured, filled-in profile of an entry. `sections` limits the output to
+  // specific section keys (e.g. ['personality', 'behavior']) so AI can ask for
+  // exactly what it needs.
+  function entryProfile(id, { sections = null } = {}) {
+    const e = getEntry(id);
+    const tpl = templateFor(e.template_kind);
+    const byKey = {};
+    for (const d of e.details) (byKey[d.section_key] ||= []).push(d);
+    const out = [];
+    const used = new Set();
+    for (const s of tpl.sections) {
+      used.add(s.key);
+      const rows = byKey[s.key] || [];
+      const fields = [];
+      for (const f of s.fields) {
+        const d = rows.find((r) => r.field_key === f.key);
+        if (d && d.value) fields.push({ key: f.key, label: f.label, value: displayValue(d.value) });
+      }
+      for (const d of rows.filter((r) => r.field_key.startsWith('custom-') && r.value)) {
+        fields.push({ key: d.field_key, label: d.label, value: d.value });
+      }
+      for (const d of rows.filter((r) => !r.field_key.startsWith('custom-') && !s.fields.some((f) => f.key === r.field_key) && r.value)) {
+        fields.push({ key: d.field_key, label: d.field_key.replace(/_/g, ' '), value: displayValue(d.value) });
+      }
+      if (fields.length) out.push({ key: s.key, title: s.title, fields });
+    }
+    for (const s of e.sections) {
+      used.add(s.id);
+      const fields = (byKey[s.id] || []).filter((r) => r.value).map((r) => ({ key: r.field_key, label: r.label, value: r.value }));
+      if (fields.length) out.push({ key: s.id, title: s.title, fields });
+    }
+    const leftovers = e.details.filter((d) => !used.has(d.section_key) && d.value);
+    if (leftovers.length) {
+      out.push({
+        key: 'other',
+        title: 'Other details',
+        fields: leftovers.map((d) => ({ key: d.field_key, label: d.label || d.field_key.replace(/_/g, ' '), value: displayValue(d.value) })),
+      });
+    }
+    const groupsLabel = tpl.groups ? tpl.groups.plural : 'Image sets';
+    return {
+      id: e.id,
+      name: e.name,
+      category: e.category_name,
+      kind: e.template_kind,
+      summary: e.summary,
+      tags: e.tags,
+      notes: e.notes,
+      sections: sections ? out.filter((s) => sections.includes(s.key)) : out,
+      groups_label: groupsLabel,
+      groups: e.groups.map((g) => ({
+        id: g.id,
+        name: g.name,
+        description: g.description,
+        usage: g.usage,
+        images: e.images.filter((i) => i.group_id === g.id).map((i) => ({
+          id: i.id, view_label: i.view_label, caption: i.caption, ai_description: i.ai_description,
+        })),
+      })),
+      links: e.links.map((l) => ({ name: l.name, category: l.category_name, role: l.role })),
+    };
+  }
+
+  function entryProfileText(id) {
+    const p = entryProfile(id);
+    const lines = [`# ${p.name}`, `*${p.category}*`];
+    if (p.summary) lines.push('', p.summary);
+    for (const s of p.sections) {
+      lines.push('', `## ${s.title}`);
+      for (const f of s.fields) {
+        lines.push(f.value.includes('\n') ? `**${f.label}:**\n${f.value}` : `**${f.label}:** ${f.value}`);
+      }
+    }
+    if (p.groups.length) {
+      lines.push('', `## ${p.groups_label}`);
+      for (const g of p.groups) {
+        lines.push(`- **${g.name}**${g.description ? `: ${g.description}` : ''}${g.usage ? ` (${g.usage})` : ''}`);
+      }
+    }
+    if (p.links.length) {
+      lines.push('', '## Connections');
+      for (const l of p.links) lines.push(`- ${l.name} (${l.category})${l.role ? `: ${l.role}` : ''}`);
+    }
+    if (p.tags.length) lines.push('', `Tags: ${p.tags.join(', ')}`);
+    if (p.notes) lines.push('', '## Notes', p.notes);
+    return lines.join('\n');
+  }
+
   // ---------- Entry links (relationships) ----------
   function addLink(fromId, toId, role = '') {
     if (fromId === toId) throw new Error('An entry cannot link to itself');
@@ -481,6 +783,10 @@ function createStore(getLib) {
     makeGlobal, copyEntry, linkGlobals, unlinkGlobal, availableGlobals,
     importImages, updateImage, deleteImage, reorderImages, setPrimaryImage, getImage,
     addLink, updateLink, removeLink, linkCandidates,
+    setDetail, addCustomField, renameDetail, removeDetail, addSection, renameSection, removeSection,
+    createGroup, updateGroup, deleteGroup, reorderGroups, setImageGroup,
+    entryProfile, entryProfileText,
+    templates: () => TEMPLATES,
   };
 }
 

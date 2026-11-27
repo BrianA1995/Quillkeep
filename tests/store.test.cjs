@@ -152,3 +152,85 @@ test('data survives reopening and the library can be copied', async () => {
   assert.ok(fs.readdirSync(path.join(dest, 'backups')).length >= 1);
   moved.close();
 });
+
+test('structured profile details, custom details and sections', async () => {
+  const { store, lib } = await setup();
+  const p = store.createProject({ name: 'One' });
+  const e = store.createEntry({ projectId: p.id, categoryId: 'cat-characters', name: 'Mira' });
+
+  store.setDetail(e.id, 'appearance', 'hair', 'Silver braid');
+  store.setDetail(e.id, 'personality', 'traits', ['Brave', 'Stubborn', ' ']);
+  store.setDetail(e.id, 'basics', 'role', 'Protagonist');
+  assert.throws(() => store.setDetail(e.id, 'appearance', 'nope', 'x'), /Unknown field/);
+  assert.throws(() => store.setDetail(e.id, 'not-a-section', 'hair', 'x'), /Unknown section/);
+
+  // clearing a template field removes the row
+  store.setDetail(e.id, 'basics', 'role', '');
+  assert.strictEqual(store.getEntry(e.id).details.length, 2);
+
+  const custom = store.addCustomField(e.id, 'personality', 'Favorite food');
+  store.setDetail(e.id, 'personality', custom.field_key, 'Plum dumplings');
+  const section = store.addSection(e.id, 'Magic');
+  const spell = store.addCustomField(e.id, section.id, 'Signature spell');
+  store.setDetail(e.id, section.id, spell.field_key, 'Lantern ward');
+  assert.throws(() => store.setDetail(e.id, section.id, 'hair', 'x'), /only hold custom/);
+
+  const profile = store.entryProfile(e.id);
+  const titles = profile.sections.map((s) => s.title);
+  assert.deepStrictEqual(titles, ['Appearance', 'Personality', 'Magic']);
+  const personality = profile.sections.find((s) => s.key === 'personality');
+  assert.deepStrictEqual(personality.fields.map((f) => [f.label, f.value]), [
+    ['Core traits', 'Brave, Stubborn'],
+    ['Favorite food', 'Plum dumplings'],
+  ]);
+  // AI can ask for just one section
+  const only = store.entryProfile(e.id, { sections: ['appearance'] });
+  assert.deepStrictEqual(only.sections.map((s) => s.key), ['appearance']);
+  assert.match(store.entryProfileText(e.id), /\*\*Hair:\*\* Silver braid/);
+
+  // search covers profile details
+  assert.strictEqual(store.listEntries({ projectId: p.id, search: 'dumplings' }).length, 1);
+
+  store.removeSection(section.id);
+  assert.ok(!store.getEntry(e.id).details.some((d) => d.section_key === section.id));
+  lib.close();
+});
+
+test('outfits hold their own images and survive copying', async () => {
+  const { store, lib, img } = await setup();
+  const p = store.createProject({ name: 'One' });
+  const p2 = store.createProject({ name: 'Two' });
+  const e = store.createEntry({ projectId: p.id, categoryId: 'cat-characters', name: 'Mira' });
+  const gown = store.createGroup(e.id, 'Royal Gown');
+  store.updateGroup(gown.id, { description: 'Midnight blue silk', usage: 'Court scenes' });
+  store.importImages(e.id, [img('gown-front.png', 'G1'), img('gown-back.png', 'G2')], gown.id);
+  store.importImages(e.id, [img('face.png', 'F1')]);
+
+  let full = store.getEntry(e.id);
+  assert.strictEqual(full.groups.length, 1);
+  assert.strictEqual(full.groups[0].image_count, 2);
+  assert.strictEqual(full.images.filter((i) => !i.group_id).length, 1);
+
+  const loose = full.images.find((i) => !i.group_id);
+  store.setImageGroup(loose.id, gown.id);
+  assert.strictEqual(store.getEntry(e.id).groups[0].image_count, 3);
+
+  const profile = store.entryProfile(e.id);
+  assert.strictEqual(profile.groups_label, 'Outfits');
+  assert.strictEqual(profile.groups[0].images.length, 3);
+
+  store.setDetail(e.id, 'appearance', 'eyes', 'Grey');
+  const copy = store.copyEntry(e.id, p2.id);
+  assert.strictEqual(copy.groups.length, 1);
+  assert.notStrictEqual(copy.groups[0].id, gown.id);
+  assert.ok(copy.images.every((i) => i.group_id === copy.groups[0].id));
+  assert.strictEqual(copy.details.find((d) => d.field_key === 'eyes').value, 'Grey');
+
+  // deleting an outfit keeps its images
+  store.deleteGroup(gown.id);
+  full = store.getEntry(e.id);
+  assert.strictEqual(full.groups.length, 0);
+  assert.strictEqual(full.images.length, 3);
+  assert.ok(full.images.every((i) => i.group_id === null));
+  lib.close();
+});

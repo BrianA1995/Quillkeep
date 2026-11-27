@@ -628,3 +628,99 @@ input:focus, select:focus, textarea:focus {
 @media (prefers-reduced-motion: reduce) {
   [data-theme='book'] .main > .page { animation: none; }
 }
+
+/* ======================================================================
+   Structured profile (sections / buckets)
+   ====================================================================== */
+.btn-small { padding: 4px 10px; font-size: 12px; }
+.align-end { align-self: flex-end; }
+.top-fields { align-items: flex-end; gap: 12px; }
+.top-fields .field:first-child { width: 220px; flex-shrink: 0; }
+select.placeholder { color: var(--text-muted); }
+
+.gallery-column { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; border-radius: 14px; }
+@media (max-width: 1150px) { .gallery-column { position: static; max-height: none; } }
+
+.profile { display: flex; flex-direction: column; gap: 10px; }
+.profile-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.section-nav { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 4px; }
+.section-chip {
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.section-chip:hover { color: var(--text); border-color: var(--accent); }
+.section-chip.has-content { color: var(--text); }
+.section-chip .count { font-size: 10px; opacity: 0.8; }
+.section-chip.add { border-style: dashed; }
+
+.bucket { border: 1px solid var(--border); border-radius: 12px; background: var(--bg-elev); overflow: hidden; scroll-margin-top: 16px; }
+.bucket.open { box-shadow: var(--shadow); }
+.bucket-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; user-select: none; }
+.bucket-head:hover { background: var(--bg-hover); }
+.bucket.open .bucket-head { border-bottom: 1px solid var(--border); background: var(--accent-soft); }
+.chevron { width: 12px; color: var(--text-muted); }
+.bucket-icon { font-size: 16px; }
+.bucket-title { font-weight: 600; }
+.bucket-title-input { font-weight: 600; padding: 2px 6px; background: transparent; }
+.bucket-progress { width: 60px; height: 5px; border-radius: 999px; background: var(--bg-elev-2); overflow: hidden; border: 1px solid var(--border); }
+.bucket-progress span { display: block; height: 100%; background: var(--accent); }
+.bucket-body { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.bucket-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+.bucket-grid .field-wide { grid-column: 1 / -1; }
+.add-detail { align-self: flex-start; border-style: dashed; }
+
+.select-custom { display: flex; gap: 4px; align-items: center; }
+.multi-field { display: flex; flex-direction: column; gap: 6px; }
+.multi-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev-2);
+}
+.multi-chips:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.multi-chips input { border: none; background: transparent; flex: 1; min-width: 140px; padding: 3px 4px; box-shadow: none; }
+.multi-add { width: auto; align-self: flex-start; font-size: 12px; padding: 4px 8px; }
+
+.custom-detail { border: 1px dashed var(--border); border-radius: 10px; padding: 8px 10px; }
+.custom-detail-head { display: flex; align-items: center; gap: 6px; }
+.custom-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); background: transparent; border-color: transparent; padding: 2px 4px; }
+.custom-label:hover { border-color: var(--border); }
+.custom-label-static { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); flex: 1; }
+
+/* ---------- image groups (outfits, areas, shots, variants) ---------- */
+.groups { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.groups-head { display: flex; justify-content: space-between; align-items: center; }
+.group-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.group-tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elev-2);
+  cursor: pointer;
+  flex-shrink: 0;
+  max-width: 200px;
+}
+.group-tab:hover { border-color: var(--accent); }
+.group-tab.active { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.group-thumb { width: 36px; height: 36px; border-radius: 7px; overflow: hidden; background: var(--bg-elev); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.group-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.group-name { font-size: 13px; font-weight: 600; }
+.group-editor { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elev-2); }
+
+[data-theme='book'] .bucket-title,
+[data-theme='book'] .groups-head h3,
+[data-theme='book'] .profile-head h3 { font-family: var(--font-display); font-variant: small-caps; font-size: 16px; }

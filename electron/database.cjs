@@ -88,6 +88,54 @@ const MIGRATIONS = [
     UNIQUE (from_entry_id, to_entry_id)
   );
   `,
+
+  // v2: structured profiles, custom sections, image groups (outfits, areas, shots…)
+  `
+  -- User-added sections on a single entry (template sections live in templates.cjs)
+  CREATE TABLE entry_sections (
+    id TEXT PRIMARY KEY,
+    entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+
+  -- One row per filled-in profile field. section_key is a template section key
+  -- or an entry_sections.id; field_key is a template field key or 'custom-<id>'
+  -- (custom fields carry their own label).
+  CREATE TABLE entry_details (
+    id TEXT PRIMARY KEY,
+    entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+    section_key TEXT NOT NULL,
+    field_key TEXT NOT NULL,
+    label TEXT,
+    value TEXT NOT NULL DEFAULT '',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL,
+    UNIQUE (entry_id, section_key, field_key)
+  );
+  CREATE INDEX idx_details_entry ON entry_details(entry_id, section_key);
+
+  -- Named sets of images on an entry: Outfits for characters, Areas for places,
+  -- Shots for scenes, Variants for items.
+  CREATE TABLE image_groups (
+    id TEXT PRIMARY KEY,
+    entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    usage TEXT NOT NULL DEFAULT '',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_groups_entry ON image_groups(entry_id, sort_order);
+
+  ALTER TABLE images ADD COLUMN group_id TEXT REFERENCES image_groups(id) ON DELETE SET NULL;
+
+  -- Carry the old free-text description into the new Overview field.
+  INSERT INTO entry_details (id, entry_id, section_key, field_key, value, updated_at)
+    SELECT lower(hex(randomblob(16))), id, 'overview', 'overview', description, updated_at
+    FROM entries WHERE description != '';
+  `,
 ];
 
 const BUILTIN_CATEGORIES = [

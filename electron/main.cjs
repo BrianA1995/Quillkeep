@@ -210,16 +210,32 @@ function registerIpc() {
   handle('entries:unlinkGlobal', (id, projectId) => store.unlinkGlobal(id, projectId));
   handle('entries:availableGlobals', (projectId) => store.availableGlobals(projectId));
 
-  handle('images:pick', async (entryId) => {
+  handle('images:pick', async (entryId, groupId) => {
     const pick = await dialog.showOpenDialog(mainWindow, {
       title: 'Add images',
       properties: ['openFile', 'multiSelections'],
       filters: [{ name: 'Images', extensions: IMAGE_EXTENSIONS.map((e) => e.slice(1)) }],
     });
     if (pick.canceled) return { imported: 0, errors: [] };
-    return store.importImages(entryId, pick.filePaths);
+    return store.importImages(entryId, pick.filePaths, groupId);
   });
-  handle('images:import', (entryId, paths) => store.importImages(entryId, paths));
+  handle('images:import', (entryId, paths, groupId) => store.importImages(entryId, paths, groupId));
+  handle('images:setGroup', (imageId, groupId) => store.setImageGroup(imageId, groupId));
+
+  handle('templates:get', () => store.templates());
+  handle('details:set', (entryId, sectionKey, fieldKey, value) => store.setDetail(entryId, sectionKey, fieldKey, value));
+  handle('details:addCustom', (entryId, sectionKey, label) => store.addCustomField(entryId, sectionKey, label));
+  handle('details:rename', (id, label) => store.renameDetail(id, label));
+  handle('details:remove', (id) => store.removeDetail(id));
+  handle('sections:add', (entryId, title) => store.addSection(entryId, title));
+  handle('sections:rename', (id, title) => store.renameSection(id, title));
+  handle('sections:remove', (id) => store.removeSection(id));
+  handle('groups:create', (entryId, name) => store.createGroup(entryId, name));
+  handle('groups:update', (id, patch) => store.updateGroup(id, patch));
+  handle('groups:delete', (id, opts) => store.deleteGroup(id, opts));
+  handle('groups:reorder', (entryId, ids) => store.reorderGroups(entryId, ids));
+  handle('entries:profile', (id, opts) => store.entryProfile(id, opts));
+  handle('entries:profileText', (id) => store.entryProfileText(id));
   handle('images:update', (id, patch) => store.updateImage(id, patch));
   handle('images:delete', (id) => store.deleteImage(id));
   handle('images:reorder', (entryId, ids) => store.reorderImages(entryId, ids));
@@ -344,6 +360,9 @@ function createWindow() {
   if (SMOKE_SCREENSHOT) {
     mainWindow.webContents.once('did-finish-load', () => {
       setTimeout(async () => {
+        if (process.env.STORY_SMOKE_SCRIPT) {
+          await mainWindow.webContents.executeJavaScript(fs.readFileSync(process.env.STORY_SMOKE_SCRIPT, 'utf8'));
+        }
         const image = await mainWindow.webContents.capturePage();
         fs.writeFileSync(SMOKE_SCREENSHOT, image.toPNG());
         app.quit();
