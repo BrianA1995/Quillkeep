@@ -63,34 +63,140 @@ function createStore(getLib) {
     return requireRow('SELECT * FROM projects WHERE id = ?', [id], 'Project');
   }
 
-  function createProject({ name, description = '', preset = null }) {
+  const lastBook = (seriesId) =>
+    seriesId ? db().get('SELECT * FROM projects WHERE series_id = ? ORDER BY book_order DESC LIMIT 1', [seriesId]) : null;
+
+  // A book added to a series without a preset starts with the previous book's categories.
+  function createProject({ name, description = '', preset = null, seriesId = null }) {
     if (!name || !name.trim()) throw new Error('Project name is required');
+    if (seriesId) getSeries(seriesId);
+    const previous = lastBook(seriesId);
     const id = randomUUID();
     const t = now();
-    db().tx(() =>
-      db().run('INSERT INTO projects (id, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', [
-        id,
-        name.trim(),
-        description,
-        t,
-        t,
-      ])
-    );
+    db().tx(() => {
+      db().run(
+        'INSERT INTO projects (id, name, description, series_id, book_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [id, name.trim(), description, seriesId, previous ? previous.book_order + 1 : 0, t, t]
+      );
+      if (previous && !preset) {
+        db().run(
+          'INSERT INTO project_hidden_categories (project_id, category_id) SELECT ?, category_id FROM project_hidden_categories WHERE project_id = ?',
+          [id, previous.id]
+        );
+      }
+    });
     if (preset && preset !== 'all') applyPreset(id, preset);
     return getProject(id);
   }
 
-  function updateProject(id, { name, description }) {
+  // seriesId: undefined = leave as is, null = standalone. Moving appends it as the last book.
+  function updateProject(id, { name, description, seriesId }) {
     const p = getProject(id);
+    const moving = seriesId !== undefined && (seriesId || null) !== p.series_id;
+    if (moving && seriesId) getSeries(seriesId);
+    const previous = moving ? lastBook(seriesId) : null;
     db().tx(() =>
-      db().run('UPDATE projects SET name = ?, description = ?, updated_at = ? WHERE id = ?', [
+      db().run('UPDATE projects SET name = ?, description = ?, series_id = ?, book_order = ?, updated_at = ? WHERE id = ?', [
         name !== undefined && name.trim() ? name.trim() : p.name,
         description !== undefined ? description : p.description,
+        moving ? seriesId || null : p.series_id,
+        moving ? (previous ? previous.book_order + 1 : 0) : p.book_order,
         now(),
         id,
       ])
     );
     return getProject(id);
+  }
+
+  // ---------- Series (books in reading order) ----------
+  function listSeries() {
+    return db().all('SELECT * FROM series ORDER BY name COLLATE NOCASE');
+  }
+
+  function getSeries(id) {
+    return requireRow('SELECT * FROM series WHERE id = ?', [id], 'Series');
+  }
+
+  function createSeries({ name, description = '' }) {
+    if (!name || !name.trim()) throw new Error('Series name is required');
+    const id = randomUUID();
+    const t = now();
+    db().tx(() =>
+      db().run('INSERT INTO series (id, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', [id, name.trim(), description, t, t])
+    );
+    return getSeries(id);
+  }
+
+  function updateSeries(id, { name, description }) {
+    const s = getSeries(id);
+    db().tx(() =>
+      db().run('UPDATE series SET name = ?, description = ?, updated_at = ? WHERE id = ?', [
+        name && name.trim() ? name.trim() : s.name,
+        description !== undefined ? description : s.description,
+        now(),
+        id,
+      ])
+    );
+    return getSeries(id);
+  }
+
+  // The books are kept and become standalone.
+  function deleteSeries(id) {
+    getSeries(id);
+    db().tx(() => db().run('DELETE FROM series WHERE id = ?', [id]));
+  }
+
+  function reorderBooks(ids) {
+    db().tx(() => ids.forEach((id, i) => db().run('UPDATE projects SET book_order = ? WHERE id = ?', [i, id])));
+  }
+
+  // Bring cards from one book into another (e.g. a sequel).
+  // mode 'copy': the new book gets its own version it can change freely.
+  // mode 'link': one shared card (moved to the Global Library) used by both books.
+  // Connections between brought cards and the source book's name tags come along.
+  function importFromBook(targetProjectId, sourceProjectId, entryIds, { mode = 'copy' } = {}) {
+    getProject(targetProjectId);
+    getProject(sourceProjectId);
+    const newId = {};
+    const categoryCopies = {};
+    const skipped = [];
+    for (const id of entryIds) {
+      const e = requireRow('SELECT * FROM entries WHERE id = ?', [id], 'Entry');
+      try {
+        if (e.project_id === null || mode === 'link') {
+          if (e.project_id !== null) makeGlobal(id, sourceProjectId);
+          linkGlobals(targetProjectId, [id]);
+          newId[id] = id;
+          continue;
+        }
+        const cat = parseCategory(db().get('SELECT * FROM categories WHERE id = ?', [e.category_id]));
+        if (cat.project_id && !categoryCopies[cat.id]) {
+          categoryCopies[cat.id] = createCategory({
+            projectId: targetProjectId, name: cat.name, icon: cat.icon, description: cat.description, template: cat.template,
+          }).id;
+        }
+        newId[id] = copyEntry(id, targetProjectId, { categoryId: categoryCopies[cat.id] }).id;
+      } catch (err) {
+        skipped.push(`${e.name}: ${err.message}`);
+      }
+    }
+    const brought = Object.keys(newId);
+    if (brought.length) {
+      const marks = brought.map(() => '?').join(',');
+      db().tx(() => {
+        for (const l of db().all(`SELECT * FROM entry_links WHERE from_entry_id IN (${marks}) AND to_entry_id IN (${marks})`, [...brought, ...brought])) {
+          const from = newId[l.from_entry_id];
+          const to = newId[l.to_entry_id];
+          if (from === l.from_entry_id && to === l.to_entry_id) continue; // shared cards already share the link
+          db().run('INSERT INTO entry_links (id, from_entry_id, to_entry_id, role, created_at) VALUES (?, ?, ?, ?, ?)', [randomUUID(), from, to, l.role, now()]);
+        }
+        for (const t of db().all(`SELECT term, entry_id FROM story_terms WHERE project_id = ? AND entry_id IN (${marks})`, [sourceProjectId, ...brought])) {
+          db().run('INSERT OR IGNORE INTO story_terms (project_id, term, entry_id) VALUES (?, ?, ?)', [targetProjectId, t.term, newId[t.entry_id]]);
+        }
+        touchProject(targetProjectId);
+      });
+    }
+    return { brought: brought.length, skipped };
   }
 
   function touchProject(projectId) {
@@ -387,10 +493,10 @@ function createStore(getLib) {
   // Duplicate an entry (and its images) into a project, or into the Global
   // Library when targetProjectId is null. If the source is a global entry
   // linked into the target project, the link is replaced by the copy.
-  function copyEntry(id, targetProjectId = null) {
+  function copyEntry(id, targetProjectId = null, { categoryId: forcedCategory } = {}) {
     const src = requireRow('SELECT * FROM entries WHERE id = ?', [id], 'Entry');
     const cat = requireRow('SELECT * FROM categories WHERE id = ?', [src.category_id], 'Category');
-    const categoryId = cat.project_id && cat.project_id !== targetProjectId ? 'cat-lore' : src.category_id;
+    const categoryId = forcedCategory || (cat.project_id && cat.project_id !== targetProjectId ? 'cat-lore' : src.category_id);
     const newId = randomUUID();
     const t = now();
     db().tx(() => {
@@ -927,6 +1033,7 @@ function createStore(getLib) {
   }
 
   return {
+    listSeries, createSeries, updateSeries, deleteSeries, reorderBooks, importFromBook,
     storyData, createStoryNode, updateStoryNode, deleteStoryNode, reorderStoryNodes, setStoryTerm, removeStoryTerm,
     listProjects, getProject, createProject, updateProject, deleteProject,
     listCategories, createCategory, updateCategory, deleteCategory,

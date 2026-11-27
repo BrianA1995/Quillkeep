@@ -10,6 +10,7 @@ An optional, local AI writing assistant can help when you switch it on. A vision
 
 - Optional **AI assistant** (off by default) that only sees and changes the entries you put in its context, and saves nothing until you approve it
 - A **Story** section with nested acts, chapters and scenes, where names are tagged to their cards as you write
+- **Series** of books (e.g. a trilogy), with "Bring from another book" to carry characters and places into a sequel
 - Projects with built-in and custom categories
 - In-depth, organized profiles: collapsible sections with dropdowns and trait chips, for characters (appearance,
   personality, behavior & voice, background, abilities, story arc…), places, scenes, items and lore, plus your

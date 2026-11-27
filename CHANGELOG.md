@@ -9,6 +9,25 @@ Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 - Local vision AI that writes descriptions and tags for each image (fills the `ai_*` image fields already in the database).
 - AI image descriptions passed to the assistant as context.
 
+## [0.6.0] - 2026-11-27
+
+Series and sequels.
+
+### Added
+- **Series** (📚 in the sidebar's Projects heading): a drop-down that holds books in order, like a trilogy.
+  Hover a series to add a book (＋), rename it or delete it (its books are kept as standalone projects).
+  Existing projects can be moved into or out of a series from their ✏️ Edit form.
+- A new book in a series starts with the same categories as the previous book.
+- Books show "Series · Book 2 of 3" above their title, and their series on the Home page.
+- **📥 Bring from another book**: pick cards from any other book (the previous book is chosen for you) and either
+  - **Copy** them: the sequel gets its own version to change (older, new outfits, new fears) without touching the earlier book, or
+  - **Share** them: one card used by both books (moved to the Global Library).
+  Connections between the cards you bring, your story name tags (e.g. "the scout"), and project-only custom
+  categories (e.g. Gods & Pantheon) come along. Cards whose name already exists in the book are marked.
+- The card picker gained "Select all".
+- Demo: "The Ember Crown" is now Book 1 of **The Ember Cycle**, with Book 2 **The Ashen Throne** built from it.
+- Tests for series and importing.
+
 ## [0.5.0] - 2026-11-27
 
 The story itself: a place to write, with names that tag themselves.

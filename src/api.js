@@ -59,6 +59,13 @@ export const api = {
   entryProfile: (id, opts) => call('entries:profile', id, opts),
   entryProfileText: (id) => call('entries:profileText', id),
 
+  listSeries: () => call('series:list'),
+  createSeries: (data) => call('series:create', data),
+  updateSeries: (id, data) => call('series:update', id, data),
+  deleteSeries: (id) => call('series:delete', id),
+  reorderBooks: (ids) => call('series:reorderBooks', ids),
+  importFromBook: (target, source, ids, opts) => call('projects:importFromBook', target, source, ids, opts),
+
   storyData: (projectId) => call('story:data', projectId),
   createStoryNode: (data) => call('story:create', data),
   updateStoryNode: (id, patch) => call('story:update', id, patch),

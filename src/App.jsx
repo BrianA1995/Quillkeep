@@ -25,6 +25,7 @@ export default function App() {
   const dialogs = useDialogs();
   const [info, setInfo] = useState(null);
   const [projects, setProjects] = useState([]);
+  const [series, setSeries] = useState([]);
   const [view, setView] = useState({ screen: 'home' });
   const [version, setVersion] = useState(0);
   const [showPrefs, setShowPrefs] = useState(false);
@@ -52,6 +53,7 @@ export default function App() {
 
   useEffect(() => {
     api.listProjects().then(setProjects).catch(dialogs.error);
+    api.listSeries().then(setSeries).catch(dialogs.error);
   }, [version, dialogs]);
 
   useTheme(info?.settings?.theme);
@@ -59,7 +61,10 @@ export default function App() {
     document.documentElement.dataset.grid = info?.settings?.gridSize || 'medium';
   }, [info?.settings?.gridSize]);
 
-  const newProject = useCallback(async () => {
+  // seriesId given = adding a book to that series (it starts with the previous book's categories).
+  const newProject = useCallback(async (arg) => {
+    const seriesId = typeof arg === 'string' ? arg : null; // buttons pass a click event
+    const inSeries = seriesId ? series.find((s) => s.id === seriesId) : null;
     let presets = [];
     try {
       presets = (await api.templates()).presets;
@@ -67,29 +72,86 @@ export default function App() {
       presets = [];
     }
     const values = await dialogs.form({
-      title: 'New Project',
-      okLabel: 'Create Project',
+      title: inSeries ? `New Book in “${inSeries.name}”` : 'New Project',
+      okLabel: inSeries ? 'Create Book' : 'Create Project',
+      message: inSeries ? 'It starts with the same categories as the previous book. Use “Bring from another book” to carry characters over.' : undefined,
       fields: [
-        { name: 'name', label: 'Project name', required: true, placeholder: 'e.g. The Lantern Keeper' },
+        { name: 'name', label: inSeries ? 'Book title' : 'Project name', required: true, placeholder: 'e.g. The Lantern Keeper' },
         { name: 'description', label: 'Description (optional)', type: 'textarea', placeholder: 'Premise, genre, tone…' },
-        {
-          name: 'preset',
-          label: 'Kind of story (sets the starting categories, change any time)',
-          type: 'select',
-          value: 'fantasy',
-          options: presets.map((p) => ({ value: p.key, label: p.label })),
-        },
+        ...(inSeries
+          ? []
+          : [
+              {
+                name: 'preset',
+                label: 'Kind of story (sets the starting categories, change any time)',
+                type: 'select',
+                value: 'fantasy',
+                options: presets.map((p) => ({ value: p.key, label: p.label })),
+              },
+            ]),
       ],
     });
     if (!values) return;
     try {
-      const project = await api.createProject(values);
+      const project = await api.createProject({ ...values, seriesId });
       refresh();
       setView({ screen: 'workspace', projectId: project.id });
     } catch (err) {
       dialogs.error(err);
     }
-  }, [dialogs, refresh]);
+  }, [dialogs, refresh, series]);
+
+  async function newSeries() {
+    const values = await dialogs.form({
+      title: 'New Series',
+      okLabel: 'Create Series',
+      message: 'A series holds books in order, like a trilogy. Add books with ＋ on the series, or move an existing project in with its ✏️ Edit button.',
+      fields: [
+        { name: 'name', label: 'Series name', required: true, placeholder: 'e.g. The Ember Cycle' },
+        { name: 'description', label: 'Description (optional)', type: 'textarea' },
+      ],
+    });
+    if (!values) return;
+    try {
+      await api.createSeries(values);
+      refresh();
+    } catch (err) {
+      dialogs.error(err);
+    }
+  }
+
+  async function editSeries(s) {
+    const values = await dialogs.form({
+      title: 'Edit Series',
+      okLabel: 'Save',
+      fields: [
+        { name: 'name', label: 'Series name', required: true, value: s.name },
+        { name: 'description', label: 'Description', type: 'textarea', value: s.description },
+      ],
+    });
+    if (!values) return;
+    try {
+      await api.updateSeries(s.id, values);
+      refresh();
+    } catch (err) {
+      dialogs.error(err);
+    }
+  }
+
+  async function deleteSeries(s) {
+    const ok = await dialogs.confirm({
+      title: 'Delete Series',
+      okLabel: 'Delete Series',
+      message: `Delete the series “${s.name}”?\n\nIts books are kept and become standalone projects.`,
+    });
+    if (!ok) return;
+    try {
+      await api.deleteSeries(s.id);
+      refresh();
+    } catch (err) {
+      dialogs.error(err);
+    }
+  }
 
   // Menu events from the main process; the ref keeps handlers current.
   const handlers = useRef({});
@@ -125,6 +187,10 @@ export default function App() {
     <div className="app">
       <Sidebar
         projects={projects}
+        series={series}
+        onNewSeries={newSeries}
+        onEditSeries={editSeries}
+        onDeleteSeries={deleteSeries}
         current={view.screen === 'home' ? 'home' : current}
         libraryPath={info?.libraryPath}
         onHome={() => setView({ screen: 'home' })}
@@ -139,6 +205,7 @@ export default function App() {
         {view.screen === 'home' ? (
           <HomeView
             projects={projects}
+            series={series}
             onOpen={(id) => setView({ screen: 'workspace', projectId: id })}
             onGlobal={() => setView({ screen: 'workspace', projectId: null })}
             onNewProject={newProject}
@@ -148,6 +215,7 @@ export default function App() {
             key={view.projectId ?? 'global'}
             projectId={view.projectId ?? null}
             projects={projects}
+            series={series}
             onProjectsChanged={refresh}
             onLeave={() => setView({ screen: 'home' })}
             onEntryChange={setOpenEntryId}

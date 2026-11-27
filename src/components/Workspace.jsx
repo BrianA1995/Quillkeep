@@ -7,9 +7,10 @@ import CategoryBuilder from './CategoryBuilder.jsx';
 import ProjectCategoriesModal from './ProjectCategoriesModal.jsx';
 import InfoTip from './InfoTip.jsx';
 import StoryView from './StoryView.jsx';
+import ImportFromBookModal from './ImportFromBookModal.jsx';
 import { HELP } from '../help.js';
 
-export default function Workspace({ projectId, projects, onProjectsChanged, onLeave, onEntryChange, openRequest, dataVersion }) {
+export default function Workspace({ projectId, projects, series = [], onProjectsChanged, onLeave, onEntryChange, openRequest, dataVersion }) {
   const dialogs = useDialogs();
   const isGlobal = projectId === null;
   const [project, setProject] = useState(null);
@@ -21,6 +22,7 @@ export default function Workspace({ projectId, projects, onProjectsChanged, onLe
   const [showAddGlobal, setShowAddGlobal] = useState(false);
   const [builder, setBuilder] = useState(null); // { category } | null
   const [showManage, setShowManage] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const [tick, setTick] = useState(0);
   const [section, setSection] = useState(isGlobal ? 'cards' : 'story');
   const [storyNodeId, setStoryNodeId] = useState(null);
@@ -61,6 +63,9 @@ export default function Workspace({ projectId, projects, onProjectsChanged, onLe
   }, [projectId, categoryId, search, tick, dialogs]);
 
   const category = categories.find((c) => c.id === categoryId) || null;
+  const inSeries = project?.series_id ? series.find((s) => s.id === project.series_id) : null;
+  const seriesBooks = inSeries ? projects.filter((p) => p.series_id === inSeries.id).sort((a, b) => a.book_order - b.book_order) : [];
+  const bookLabel = inSeries ? `${inSeries.name} · Book ${seriesBooks.findIndex((p) => p.id === projectId) + 1} of ${seriesBooks.length}` : '';
   const title = isGlobal ? 'Global Library' : project?.name || '';
 
   async function editProject() {
@@ -70,11 +75,18 @@ export default function Workspace({ projectId, projects, onProjectsChanged, onLe
       fields: [
         { name: 'name', label: 'Project name', value: project.name, required: true },
         { name: 'description', label: 'Description', type: 'textarea', value: project.description },
+        {
+          name: 'seriesId',
+          label: 'Series',
+          type: 'select',
+          value: project.series_id || '',
+          options: [{ value: '', label: '— Standalone —' }, ...series.map((s) => ({ value: s.id, label: `📚 ${s.name}` }))],
+        },
       ],
     });
     if (!values) return;
     try {
-      await api.updateProject(projectId, values);
+      await api.updateProject(projectId, { ...values, seriesId: values.seriesId || null });
       reload();
     } catch (err) {
       dialogs.error(err);
@@ -185,6 +197,7 @@ export default function Workspace({ projectId, projects, onProjectsChanged, onLe
     <div className="page">
       <header className="page-header">
         <div className="min-w-0">
+          {bookLabel && <div className="series-label">📚 {bookLabel}</div>}
           <h1 className="truncate">
             {isGlobal ? '🌐 ' : ''}{title}
             {isGlobal && <InfoTip text={HELP.globalLibrary} />}
@@ -198,6 +211,9 @@ export default function Workspace({ projectId, projects, onProjectsChanged, onLe
         <div className="header-actions">
           {!isGlobal && project && (
             <>
+              {projects.length > 1 && (
+                <button className="btn" onClick={() => setShowImport(true)} title="Bring characters, places and more from another book">📥 Bring from another book</button>
+              )}
               <button className="btn" onClick={() => setShowManage(true)}>🗂 Categories</button>
               <button className="btn" onClick={editProject}>✏️ Edit</button>
               <button className="btn btn-ghost-danger" onClick={deleteProject}>🗑 Delete</button>
@@ -309,6 +325,18 @@ export default function Workspace({ projectId, projects, onProjectsChanged, onLe
       )}
 
         </>
+      )}
+
+      {showImport && project && (
+        <ImportFromBookModal
+          project={projects.find((p) => p.id === projectId) || project}
+          projects={projects}
+          onClose={() => setShowImport(false)}
+          onDone={() => {
+            setShowImport(false);
+            reload();
+          }}
+        />
       )}
 
       {showManage && (

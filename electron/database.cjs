@@ -172,6 +172,19 @@ const MIGRATIONS = [
     PRIMARY KEY (project_id, term)
   );
   `,
+
+  // v5: series (e.g. a trilogy) holding books (projects) in reading order
+  `
+  CREATE TABLE series (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  ALTER TABLE projects ADD COLUMN series_id TEXT REFERENCES series(id) ON DELETE SET NULL;
+  ALTER TABLE projects ADD COLUMN book_order INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 const { BUILTIN_CATEGORIES } = require('./templates.cjs');

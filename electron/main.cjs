@@ -232,6 +232,12 @@ function registerIpc() {
 
   handle('templates:get', () => store.templates());
 
+  handle('series:list', () => store.listSeries());
+  handle('series:create', (data) => store.createSeries(data));
+  handle('series:update', (id, data) => store.updateSeries(id, data));
+  handle('series:delete', (id) => store.deleteSeries(id));
+  handle('series:reorderBooks', (ids) => store.reorderBooks(ids));
+  handle('projects:importFromBook', (target, source, ids, opts) => store.importFromBook(target, source, ids, opts));
   handle('story:data', (projectId) => store.storyData(projectId));
   handle('story:create', (data) => store.createStoryNode(data));
   handle('story:update', (id, patch) => store.updateStoryNode(id, patch));

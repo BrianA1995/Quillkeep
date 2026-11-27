@@ -29,12 +29,39 @@ function writeStory(s, projectId) {
   return true;
 }
 
+// Series: the demo becomes Book 1 of a trilogy, with a short Book 2 built from it.
+function addSequel(s, bookOneId) {
+  if (s.listSeries().some((x) => x.name === 'The Ember Cycle')) return false;
+  const cycle = s.createSeries({ name: 'The Ember Cycle', description: 'Three books about the last Ashborn heir.' });
+  s.updateProject(bookOneId, { seriesId: cycle.id });
+  const book2 = s.createProject({
+    name: 'The Ashen Throne',
+    description: 'A year after the Crown fell, its three shards begin to call out to Kael.',
+    seriesId: cycle.id,
+  });
+  const byName = Object.fromEntries(s.listEntries({ projectId: bookOneId }).map((e) => [e.name, e.id]));
+  // Kael and Lyra change in Book 2, so they get their own copies; the Crown and city too.
+  s.importFromBook(book2.id, bookOneId, ['Kael Ardent', 'Lyra Venn', 'The Ember Crown', 'Emberhold', 'Ashborn'].map((n) => byName[n]), { mode: 'copy' });
+  // Tamsin and the races are already shared, so they're simply linked.
+  s.importFromBook(book2.id, bookOneId, ['Brother Tamsin', 'Humans', 'Sylvari Elves'].map((n) => byName[n]), { mode: 'link' });
+  const kael2 = s.listEntries({ projectId: book2.id }).find((e) => e.name === 'Kael Ardent');
+  s.updateEntry(kael2.id, { summary: 'Reluctant guardian of the three shards', tags: ['protagonist', 'Book 2'] });
+  s.setDetail(kael2.id, 'basics', 'age', '20');
+  s.setDetail(kael2.id, 'personality', 'fears', 'That the Crown is still inside him.');
+  const story = s.createStoryNode({ projectId: book2.id, title: 'The Ashen Throne' });
+  const act1 = s.createStoryNode({ projectId: book2.id, parentId: story.id, title: 'Act 1: Shards' });
+  const ch1 = s.createStoryNode({ projectId: book2.id, parentId: act1.id, title: 'Chapter 1: A Year of Cold Fires' });
+  s.updateStoryNode(ch1.id, { content: 'A year after the fall, Emberhold still smelled of smoke. Kael kept the shard wrapped in leather and never looked at it.\n\nLyra found him on the wall at dawn. “It called to me again,” she said. “The scout can’t hide from this one.”' });
+  return true;
+}
+
 async function main() {
   const lib = await Library.open(libraryPath);
   const s = createStore(() => lib);
   const existing = s.listProjects().find((p) => p.name === 'The Ember Crown');
   if (existing) {
-    console.log(writeStory(s, existing.id) ? 'Added the written story to the demo project.' : 'Demo story already exists. Nothing changed.');
+    const added = [writeStory(s, existing.id) && 'the written story', addSequel(s, existing.id) && 'the series and Book 2'].filter(Boolean);
+    console.log(added.length ? `Added ${added.join(' and ')} to the demo.` : 'Demo story already exists. Nothing changed.');
     lib.close();
     return;
   }
@@ -380,6 +407,7 @@ async function main() {
   }, [[kael, 'POV'], [lyra, 'ally'], [morwenna, 'antagonist'], [crown, 'object of the climax'], [emberhold, 'Throne Hall']], [['scene4', 'The fall', 'The Crown falling into fire', 'Low angle, red light', 'Climax']]);
 
   writeStory(s, P);
+  addSequel(s, P);
   lib.close();
   console.log('Demo story “The Ember Crown” created.');
 }

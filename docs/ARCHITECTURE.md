@@ -74,6 +74,14 @@ so moving the library only means copying the folder and updating `settings.json`
   outside the context or an unknown field. Nothing is written until the user applies it.
 - Providers live in `PROVIDERS` (currently Ollama). A non-local Ollama address would send context off the computer.
 
+## Series
+
+- `series` holds books; `projects.series_id` (NULL = standalone, set NULL when a series is deleted) and
+  `projects.book_order` give the reading order.
+- `importFromBook` reuses `copyEntry` (copy) or `makeGlobal` + `linkGlobals` (share), then copies the links
+  between the brought cards and the source book's `story_terms` for them. Project-only categories are recreated
+  in the target with `createCategory`.
+
 ## Story and name tagging
 
 - `story_nodes` is a tree (parent_id) of titled sections, each holding plain text.

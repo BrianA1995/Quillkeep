@@ -1,6 +1,6 @@
 import { imgUrl } from '../api.js';
 
-export default function HomeView({ projects, onOpen, onGlobal, onNewProject }) {
+export default function HomeView({ projects, series = [], onOpen, onGlobal, onNewProject }) {
   return (
     <div className="page">
       <header className="page-header">
@@ -32,6 +32,7 @@ export default function HomeView({ projects, onOpen, onGlobal, onNewProject }) {
                 {p.cover ? <img src={imgUrl(p.cover)} alt="" loading="lazy" /> : <span className="cover-placeholder">📘</span>}
               </div>
               <div className="project-info">
+                {p.series_id && <div className="series-label">📚 {series.find((s) => s.id === p.series_id)?.name}</div>}
                 <h3 className="truncate">{p.name}</h3>
                 {p.description && <p className="muted clamp-2">{p.description}</p>}
                 <div className="meta">
