@@ -9,6 +9,44 @@ Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 - Local vision AI that writes descriptions and tags for each image (fills the `ai_*` image fields already in the database).
 - Story AI that uses entries, descriptions and scene links as context.
 
+## [0.3.0] - 2026-11-27
+
+Help icons, new categories, a custom category builder and per-project categories.
+
+### Added
+- **ⓘ Info icons** throughout the app explain what each feature does (tags, summary, notes, category, profile,
+  sections, connections, outfits, view labels, captions, main image, AI description, Global Library, search,
+  storage folder, backups, theme…). Hover over one or click it. All the text lives in `src/help.js`.
+- **Races & Species** built-in category with a full template (physical traits, nature, abilities and weaknesses,
+  culture, naming conventions, relations with other races, history) and Subraces & Variants image sets.
+  It's shared, so races defined in the Global Library are available in every project.
+- **Creatures** built-in category (type, size, habitat, danger level, intelligence, diet, behavior, social structure,
+  attacks, defenses, weaknesses, ecology and legends) with Variants & Life Stages image sets.
+- Genre categories: **Factions & Organizations**, **Magic & Powers**, **Technology**, **Vehicles & Ships**, each with its own template.
+- **Pick-from-category fields**: a character's *Species / race* is a dropdown of the races you've created (project +
+  global), with ↗ to open the chosen race. A scene's *Location*, a race's *Homeland* and a faction's *Headquarters*
+  pick from World & Locations the same way. Custom… still allows typing anything.
+- **Custom category builder**: "＋ Category" opens a builder window where you:
+  - name the category and pick an icon, and choose "This project only" or "All projects & Global Library"
+  - start blank or from a copy of any built-in category
+  - add, rename, reorder and remove sections and fields
+  - choose each field's type: Short text, Long text, Dropdown, Multi-pick, or Pick from a category (e.g. Race)
+  - quick-add common fields (First name, Last name, Race / species, Age, Appearance, Personality…)
+  - give any field ⓘ help text
+  - optionally turn on image sets with your own name (e.g. "Avatar / Avatars")
+  Existing custom categories can be reopened with "✎ Edit Layout". Removing a field keeps whatever was already
+  written in it (shown under its old name).
+- **Per-project categories**: "🗂 Categories" in a project switches categories on or off, with presets
+  (Fantasy, Sci-Fi, Modern / Realistic, Everything). Hidden categories and their entries are only hidden, never deleted.
+  The Global Library always shows every category.
+- **New Project** asks what kind of story it is and starts with the matching categories.
+- Database migration v3: custom category layouts, category descriptions and per-project hidden categories.
+
+### Changed
+- Built-in categories are now ordered: Characters, Races & Species, Creatures, World & Locations, Factions,
+  Items & Props, Magic & Powers, Technology, Vehicles & Ships, Scenes, Lore & Notes.
+- "Add from Global" only offers entries from categories the project uses.
+
 ## [0.2.0] - 2026-11-27
 
 In-depth, organized profiles in place of the single "Description" box, plus Outfits for characters.

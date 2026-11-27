@@ -1,5 +1,7 @@
 import { api } from '../api.js';
 import { Modal, useDialogs } from './Dialogs.jsx';
+import InfoTip from './InfoTip.jsx';
+import { HELP } from '../help.js';
 
 export default function PreferencesModal({ info, onClose, onSettings }) {
   const dialogs = useDialogs();
@@ -28,7 +30,7 @@ export default function PreferencesModal({ info, onClose, onSettings }) {
     <Modal title="Preferences" onClose={onClose} footer={<button className="btn btn-primary" onClick={onClose}>Done</button>}>
       <div className="prefs">
         <section>
-          <h3>Storage folder</h3>
+          <h3>Storage folder <InfoTip text={HELP.storage} /></h3>
           <p className="muted small-text">
             All images and story data are saved here: the database (library.db), your images, thumbnails and automatic backups.
           </p>
@@ -37,13 +39,14 @@ export default function PreferencesModal({ info, onClose, onSettings }) {
             <button className="btn btn-primary" onClick={changeLibrary}>Change Location…</button>
             <button className="btn" onClick={() => api.openLibraryFolder().catch(dialogs.error)}>📂 Open Folder</button>
             <button className="btn" onClick={backup}>💾 Back Up Now…</button>
+            <InfoTip text={HELP.backup} />
           </div>
         </section>
 
         <section>
           <h3>Appearance</h3>
           <label className="field">
-            <span>Theme</span>
+            <span>Theme <InfoTip text={HELP.theme} /></span>
             <select value={settings.theme} onChange={(e) => onSettings({ theme: e.target.value })}>
               <option value="book">Old Book (default)</option>
               <option value="light">Light</option>
@@ -52,7 +55,7 @@ export default function PreferencesModal({ info, onClose, onSettings }) {
             </select>
           </label>
           <label className="field">
-            <span>Card size</span>
+            <span>Card size <InfoTip text={HELP.cardSize} /></span>
             <select value={settings.gridSize} onChange={(e) => onSettings({ gridSize: e.target.value })}>
               <option value="small">Small</option>
               <option value="medium">Medium</option>

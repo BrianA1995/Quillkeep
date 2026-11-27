@@ -3,6 +3,8 @@ import { api, imgUrl, pathForFile, VIEW_LABELS } from '../api.js';
 import { useDialogs } from './Dialogs.jsx';
 import { AutoField } from './Fields.jsx';
 import Lightbox from './Lightbox.jsx';
+import InfoTip from './InfoTip.jsx';
+import { HELP } from '../help.js';
 
 function formatSize(bytes) {
   if (!bytes) return '';
@@ -139,7 +141,7 @@ export default function ImageGallery({ entry, groupsConfig, onChange }) {
       {groupsConfig && (
         <div className="groups">
           <div className="groups-head">
-            <h3>{groupsConfig.icon} {groupsConfig.plural}</h3>
+            <h3>{groupsConfig.icon} {groupsConfig.plural} <InfoTip text={HELP.groups} /></h3>
             <button className="btn btn-small" onClick={newGroup}>＋ New {groupsConfig.singular}</button>
           </div>
           <div className="group-tabs">
@@ -246,7 +248,7 @@ export default function ImageGallery({ entry, groupsConfig, onChange }) {
         <div className="image-editor" key={selected.id}>
           <div className="row">
             <label className="field grow">
-              <span>View / angle</span>
+              <span>View / angle <InfoTip text={HELP.viewLabel} /></span>
               <AutoField
                 value={selected.view_label}
                 placeholder="e.g. Front, Side, Close-up"
@@ -278,7 +280,7 @@ export default function ImageGallery({ entry, groupsConfig, onChange }) {
             ))}
           </div>
           <label className="field">
-            <span>Caption / notes for this image</span>
+            <span>Caption / notes for this image <InfoTip text={HELP.caption} /></span>
             <AutoField
               multiline
               rows={2}
@@ -288,7 +290,7 @@ export default function ImageGallery({ entry, groupsConfig, onChange }) {
             />
           </label>
           <div className="ai-box">
-            <div className="ai-box-title">🤖 AI vision description</div>
+            <div className="ai-box-title">🤖 AI vision description <InfoTip text={HELP.aiDescription} /></div>
             {selected.ai_description ? (
               <p>{selected.ai_description}</p>
             ) : (
@@ -303,6 +305,7 @@ export default function ImageGallery({ entry, groupsConfig, onChange }) {
             >
               ★ {entry.primary_image_id === selected.id ? 'Main image' : 'Set as main image'}
             </button>
+            <InfoTip text={HELP.mainImage} />
             <button className="btn" onClick={() => api.showImageInFolder(selected.id).catch(dialogs.error)}>📂 Show in folder</button>
             <button className="btn" onClick={() => api.openImageExternal(selected.id).catch(dialogs.error)}>↗ Open</button>
             <button className="btn btn-ghost-danger" onClick={removeSelected}>🗑 Remove</button>

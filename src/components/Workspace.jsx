@@ -3,8 +3,10 @@ import { api, imgUrl } from '../api.js';
 import { useDialogs } from './Dialogs.jsx';
 import EntryDetail from './EntryDetail.jsx';
 import AddGlobalModal from './AddGlobalModal.jsx';
-
-const ICON_CHOICES = ['📁', '⚔️', '🐉', '🛡️', '🚀', '🏛️', '🧪', '🎭', '🗺️', '🌿', '🐾', '🔮', '👑', '🎵', '🏴'];
+import CategoryBuilder from './CategoryBuilder.jsx';
+import ProjectCategoriesModal from './ProjectCategoriesModal.jsx';
+import InfoTip from './InfoTip.jsx';
+import { HELP } from '../help.js';
 
 export default function Workspace({ projectId, projects, onProjectsChanged, onLeave }) {
   const dialogs = useDialogs();
@@ -16,6 +18,8 @@ export default function Workspace({ projectId, projects, onProjectsChanged, onLe
   const [search, setSearch] = useState('');
   const [entryId, setEntryId] = useState(null);
   const [showAddGlobal, setShowAddGlobal] = useState(false);
+  const [builder, setBuilder] = useState(null); // { category } | null
+  const [showManage, setShowManage] = useState(false);
   const [tick, setTick] = useState(0);
 
   const reload = useCallback(() => {
@@ -81,60 +85,8 @@ export default function Workspace({ projectId, projects, onProjectsChanged, onLe
     }
   }
 
-  async function newCategory() {
-    const fields = [
-      { name: 'name', label: 'Category name', required: true, placeholder: 'e.g. Factions, Creatures, Vehicles' },
-      { name: 'icon', label: 'Icon', type: 'select', options: ICON_CHOICES.map((i) => ({ value: i, label: i })) },
-    ];
-    if (!isGlobal) {
-      fields.push({
-        name: 'scope',
-        label: 'Available in',
-        type: 'select',
-        options: [
-          { value: 'project', label: 'This project only' },
-          { value: 'shared', label: 'All projects and the Global Library' },
-        ],
-      });
-    }
-    const values = await dialogs.form({ title: 'New Category', okLabel: 'Create', fields });
-    if (!values) return;
-    try {
-      const cat = await api.createCategory({
-        projectId: !isGlobal && values.scope === 'project' ? projectId : null,
-        name: values.name,
-        icon: values.icon,
-      });
-      reload();
-      setCategoryId(cat.id);
-    } catch (err) {
-      dialogs.error(err);
-    }
-  }
-
-  async function editCategory() {
-    const values = await dialogs.form({
-      title: 'Edit Category',
-      okLabel: 'Save',
-      fields: [
-        { name: 'name', label: 'Category name', value: category.name, required: true },
-        {
-          name: 'icon',
-          label: 'Icon',
-          type: 'select',
-          value: category.icon,
-          options: [...new Set([category.icon, ...ICON_CHOICES])].map((i) => ({ value: i, label: i })),
-        },
-      ],
-    });
-    if (!values) return;
-    try {
-      await api.updateCategory(category.id, values);
-      reload();
-    } catch (err) {
-      dialogs.error(err);
-    }
-  }
+  const newCategory = () => setBuilder({ category: null });
+  const editCategory = (c = category) => setBuilder({ category: c });
 
   async function deleteCategory() {
     const ok = await dialogs.confirm({
@@ -214,7 +166,10 @@ export default function Workspace({ projectId, projects, onProjectsChanged, onLe
     <div className="page">
       <header className="page-header">
         <div className="min-w-0">
-          <h1 className="truncate">{isGlobal ? '🌐 ' : ''}{title}</h1>
+          <h1 className="truncate">
+            {isGlobal ? '🌐 ' : ''}{title}
+            {isGlobal && <InfoTip text={HELP.globalLibrary} />}
+          </h1>
           <p className="muted clamp-2">
             {isGlobal
               ? 'Characters, places and things shared across all of your projects. Edit them once, and every project sees the change.'
@@ -224,6 +179,7 @@ export default function Workspace({ projectId, projects, onProjectsChanged, onLe
         <div className="header-actions">
           {!isGlobal && project && (
             <>
+              <button className="btn" onClick={() => setShowManage(true)}>🗂 Categories</button>
               <button className="btn" onClick={editProject}>✏️ Edit</button>
               <button className="btn btn-ghost-danger" onClick={deleteProject}>🗑 Delete</button>
             </>
@@ -245,7 +201,8 @@ export default function Workspace({ projectId, projects, onProjectsChanged, onLe
             {c.icon} {c.name} <span className="count">{c.entry_count}</span>
           </button>
         ))}
-        <button className="tab tab-add" onClick={newCategory} title="Add a category">＋ Category</button>
+        <button className="tab tab-add" onClick={newCategory} title="Build a custom category">＋ Category</button>
+        <InfoTip text={HELP.categoryTabs} />
       </div>
 
       <div className="toolbar">
@@ -256,21 +213,27 @@ export default function Workspace({ projectId, projects, onProjectsChanged, onLe
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
+        <InfoTip text={HELP.search} />
         <div className="toolbar-actions">
           {category && !category.builtin && (
             <>
-              <button className="btn" onClick={editCategory}>Edit Category</button>
+              <button className="btn" onClick={() => editCategory()}>✎ Edit Layout</button>
               <button className="btn btn-ghost-danger" onClick={deleteCategory}>Delete Category</button>
             </>
           )}
           {!isGlobal && (
-            <button className="btn" onClick={() => setShowAddGlobal(true)}>🌐 Add from Global</button>
+            <>
+              <button className="btn" onClick={() => setShowAddGlobal(true)}>🌐 Add from Global</button>
+              <InfoTip text={HELP.addFromGlobal} />
+            </>
           )}
           <button className="btn btn-primary" onClick={newEntry}>
             ＋ New {category ? category.name.replace(/s$/, '').replace(/ & .*/, '') : 'Entry'}
           </button>
         </div>
       </div>
+
+      {category?.description && <p className="muted category-desc">{category.icon} {category.description}</p>}
 
       {entries.length === 0 ? (
         <div className="empty-state small">
@@ -306,6 +269,36 @@ export default function Workspace({ projectId, projects, onProjectsChanged, onLe
             </div>
           ))}
         </div>
+      )}
+
+      {showManage && (
+        <ProjectCategoriesModal
+          projectId={projectId}
+          onClose={() => setShowManage(false)}
+          onChanged={reload}
+          onBuild={() => {
+            setShowManage(false);
+            newCategory();
+          }}
+          onEdit={(c) => {
+            setShowManage(false);
+            editCategory(c);
+          }}
+        />
+      )}
+
+      {builder && (
+        <CategoryBuilder
+          category={builder.category}
+          projectId={projectId}
+          onClose={() => setBuilder(null)}
+          onSaved={(cat) => {
+            setBuilder(null);
+            reload();
+            setCategoryId(cat.id);
+            dialogs.toast(`Category “${cat.name}” saved`);
+          }}
+        />
       )}
 
       {showAddGlobal && (

@@ -724,3 +724,85 @@ select.placeholder { color: var(--text-muted); }
 [data-theme='book'] .bucket-title,
 [data-theme='book'] .groups-head h3,
 [data-theme='book'] .profile-head h3 { font-family: var(--font-display); font-variant: small-caps; font-size: 16px; }
+
+/* ---------- info tips ---------- */
+.info-tip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 5px;
+  width: 15px;
+  height: 15px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--text-muted);
+  cursor: help;
+  border-radius: 50%;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+  vertical-align: middle;
+  outline: none;
+}
+.info-tip:hover, .info-tip.active, .info-tip:focus-visible { color: var(--accent); }
+.info-bubble {
+  position: fixed;
+  z-index: 500;
+  max-width: 300px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 12.5px;
+  line-height: 1.45;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  pointer-events: none;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+.info-bubble strong { font-size: 13px; }
+
+/* ---------- category builder ---------- */
+.modal-xl { width: 920px; }
+.builder { display: flex; flex-direction: column; gap: 14px; }
+.builder-top { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.builder-top .field:not(.grow) { width: auto; min-width: 160px; }
+.icon-select { width: 64px; font-size: 18px; padding: 4px 6px; }
+.builder-help { font-size: 13px; color: var(--text-muted); background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; }
+.builder-section { border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--bg-elev-2); }
+.builder-section-head { display: flex; gap: 8px; align-items: center; }
+.section-title-input { font-weight: 600; }
+.builder-field { border: 1px solid var(--border); border-radius: 10px; padding: 8px; background: var(--bg-elev); display: flex; flex-direction: column; gap: 6px; }
+.builder-field-row { display: flex; gap: 8px; align-items: center; }
+.builder-field-row select { width: 200px; flex-shrink: 0; }
+.builder-field-extra { display: flex; gap: 8px; padding-left: 36px; flex-wrap: wrap; }
+.builder-field-extra input, .builder-field-extra select { font-size: 13px; padding: 5px 8px; min-width: 220px; }
+.help-input { font-style: italic; }
+.order-btns { display: flex; flex-direction: column; }
+.order-btns .icon-btn { padding: 0 6px; line-height: 1.1; }
+.quick-add { width: auto; font-size: 12px; padding: 4px 8px; }
+.add-section-btn { align-self: flex-start; border-style: dashed; }
+
+/* ---------- project categories manager ---------- */
+.cat-group { display: flex; flex-direction: column; gap: 6px; }
+.cat-group h3 { font-size: 13px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.cat-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elev); }
+.cat-row.off { opacity: 0.55; }
+.cat-icon { font-size: 20px; }
+.category-desc { margin: -8px 0 14px; font-size: 13px; }
+.switch { position: relative; width: 38px; height: 22px; flex-shrink: 0; cursor: pointer; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.slider { position: absolute; inset: 0; background: var(--border); border-radius: 999px; transition: background 0.15s; }
+.slider::before { content: ''; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: transform 0.15s; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
+.switch input:checked + .slider { background: var(--accent); }
+.switch input:checked + .slider::before { transform: translateX(16px); }
+.switch input:focus-visible + .slider { box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* ---------- pick-from-category field ---------- */
+.ref-field { display: flex; flex-direction: column; gap: 4px; }
+.ref-row { display: flex; gap: 4px; align-items: center; }
+.ref-row > :first-child { flex: 1; min-width: 0; }

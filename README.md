@@ -13,6 +13,9 @@ AI features (a local vision model that describes images, and story AI) are the n
   personality, behavior & voice, background, abilities, story arc…), places, scenes, items and lore, plus your
   own custom details and sections
 - **Outfits** for characters, each with its own set of images (also Areas for places, Shots for scenes, Variants for items)
+- Races & Species, Creatures, Factions, Magic, Technology and Vehicles categories; turn categories on/off per project with genre presets
+- A custom category builder: design your own sections and fields (text, dropdowns, multi-pick, pick-from-category)
+- ⓘ info icons that explain every feature
 - Global Library shared by all projects (linked, so an edit shows up everywhere, or copied as a separate version)
 - Multi-image galleries with view labels, captions, reordering, a main image and a full-screen viewer
 - Drag and drop images from File Explorer

@@ -5,20 +5,8 @@ import { AutoField, TagInput } from './Fields.jsx';
 import ImageGallery from './ImageGallery.jsx';
 import LinkPickerModal from './LinkPickerModal.jsx';
 import ProfileSections from './ProfileSections.jsx';
-
-let templatesCache = null;
-function useTemplates() {
-  const [templates, setTemplates] = useState(templatesCache);
-  useEffect(() => {
-    if (!templatesCache) {
-      api.templates().then((t) => {
-        templatesCache = t;
-        setTemplates(t);
-      });
-    }
-  }, []);
-  return templates;
-}
+import InfoTip from './InfoTip.jsx';
+import { HELP } from '../help.js';
 
 const LINK_TITLES = {
   scenes: ['In this scene', 'Characters, locations and items that appear in this scene.'],
@@ -51,16 +39,15 @@ export default function EntryDetail({ entryId, projectId, categories, projects, 
   const dialogs = useDialogs();
   const [entry, setEntry] = useState(null);
   const [showLinkPicker, setShowLinkPicker] = useState(false);
-  const templates = useTemplates();
 
   const load = useCallback(() => api.getEntry(entryId).then(setEntry).catch(dialogs.error), [entryId, dialogs]);
   useEffect(() => {
     load();
   }, [load]);
 
-  if (!entry || !templates) return <div className="page"><p className="muted">Loading…</p></div>;
+  if (!entry) return <div className="page"><p className="muted">Loading…</p></div>;
 
-  const template = templates[entry.template_kind] || templates.custom;
+  const template = entry.template;
   const inProject = projectId !== null;
 
   async function copyProfile() {
@@ -167,16 +154,16 @@ export default function EntryDetail({ entryId, projectId, categories, projects, 
         <span className="entry-icon">{entry.category_icon}</span>
         <AutoField className="title-input" value={entry.name} maxLength={120} onSave={(name) => save({ name })} />
         {entry.is_global ? (
-          <span className="pill pill-global" title="Shared across projects">🌐 Global</span>
+          <span className="pill pill-global">🌐 Global <InfoTip text={HELP.globalBadge} /></span>
         ) : (
           <span className="pill">Project only</span>
         )}
         <div className="header-actions">
-          <button className="btn" onClick={copyProfile} title="Copy every filled-in detail as text">📋 Copy Profile</button>
-          {inProject && !entry.is_global && <button className="btn" onClick={makeGlobal}>🌐 Make Global</button>}
+          <button className="btn" onClick={copyProfile} title={HELP.copyProfile}>📋 Copy Profile</button>
+          {inProject && !entry.is_global && <button className="btn" onClick={makeGlobal} title={HELP.makeGlobal}>🌐 Make Global</button>}
           {inProject && entry.is_global && (
             <>
-              <button className="btn" onClick={makeProjectCopy}>📄 Make Project Copy</button>
+              <button className="btn" onClick={makeProjectCopy} title={HELP.makeCopy}>📄 Make Project Copy</button>
               <button className="btn" onClick={removeFromProject}>Remove from Project</button>
             </>
           )}
@@ -198,7 +185,7 @@ export default function EntryDetail({ entryId, projectId, categories, projects, 
         <section className="entry-fields">
           <div className="row top-fields">
             <label className="field">
-              <span>Category</span>
+              <span>Category <InfoTip text={HELP.category} /></span>
               <select value={entry.category_id} onChange={(e) => save({ category_id: e.target.value })}>
                 {categoryOptions.map((c) => (
                   <option key={c.id} value={c.id}>{c.icon} {c.name}</option>
@@ -206,26 +193,32 @@ export default function EntryDetail({ entryId, projectId, categories, projects, 
               </select>
             </label>
             <label className="field grow">
-              <span>One-line summary</span>
+              <span>One-line summary <InfoTip text={HELP.summary} /></span>
               <AutoField value={entry.summary} maxLength={200} placeholder="Shown on the card" onSave={(summary) => save({ summary })} />
             </label>
           </div>
 
-          <ProfileSections entry={entry} template={template} onChanged={() => { load(); onChanged(); }} />
+          <ProfileSections
+            entry={entry}
+            template={template}
+            projectId={projectId}
+            onOpenEntry={onOpenEntry}
+            onChanged={() => { load(); onChanged(); }}
+          />
 
           <div className="field">
-            <span>Tags</span>
+            <span>Tags <InfoTip text={HELP.tags} /></span>
             <TagInput tags={entry.tags} onChange={(tags) => save({ tags })} />
           </div>
           <label className="field">
-            <span>Notes & ideas</span>
+            <span>Notes & ideas <InfoTip text={HELP.notes} /></span>
             <AutoField multiline rows={3} value={entry.notes} placeholder="Loose notes, ideas, to-dos…" onSave={(notes) => save({ notes })} />
           </label>
 
           <div className="section-block">
             <div className="section-title">
               <div>
-                <h3>{linkTitle}</h3>
+                <h3>{linkTitle} <InfoTip text={HELP.connections} /></h3>
                 <p className="hint">{linkHint}</p>
               </div>
               <button className="btn" onClick={() => setShowLinkPicker(true)}>＋ Link</button>
@@ -249,7 +242,7 @@ export default function EntryDetail({ entryId, projectId, categories, projects, 
 
           {entry.backlinks.length > 0 && (
             <div className="section-block">
-              <h3>Referenced by</h3>
+              <h3>Referenced by <InfoTip text={HELP.referencedBy} /></h3>
               <div className="link-list">
                 {entry.backlinks.map((l) => (
                   <LinkCard key={l.id} link={l} onOpen={() => onOpenEntry(l.entry_id)} />

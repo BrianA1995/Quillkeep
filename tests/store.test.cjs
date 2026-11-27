@@ -29,7 +29,8 @@ test('creates projects with built-in categories and entries', async () => {
   const cats = store.listCategories(p.id);
   assert.deepStrictEqual(
     cats.map((c) => c.name),
-    ['Characters', 'World & Locations', 'Items & Props', 'Scenes', 'Lore & Notes']
+    ['Characters', 'Races & Species', 'Creatures', 'World & Locations', 'Factions & Organizations', 'Items & Props',
+      'Magic & Powers', 'Technology', 'Vehicles & Ships', 'Scenes', 'Lore & Notes']
   );
   const e = store.createEntry({ projectId: p.id, categoryId: 'cat-characters', name: 'Mira' });
   assert.strictEqual(e.is_global, false);
@@ -232,5 +233,89 @@ test('outfits hold their own images and survive copying', async () => {
   assert.strictEqual(full.groups.length, 0);
   assert.strictEqual(full.images.length, 3);
   assert.ok(full.images.every((i) => i.group_id === null));
+  lib.close();
+});
+
+test('genre presets and hiding categories per project', async () => {
+  const { store, lib } = await setup();
+  const scifi = store.createProject({ name: 'Star Run', preset: 'scifi' });
+  const names = store.listCategories(scifi.id).map((c) => c.id);
+  assert.ok(names.includes('cat-technology') && names.includes('cat-vehicles'));
+  assert.ok(!names.includes('cat-magic'));
+  assert.ok(store.listCategories(scifi.id, { includeHidden: true }).find((c) => c.id === 'cat-magic').hidden);
+
+  // hidden categories also hide their entries and globals in that category
+  const ship = store.createEntry({ projectId: scifi.id, categoryId: 'cat-vehicles', name: 'Kestrel' });
+  const spell = store.createEntry({ projectId: null, categoryId: 'cat-magic', name: 'Fireball' });
+  assert.ok(!store.availableGlobals(scifi.id).some((e) => e.id === spell.id));
+  store.setCategoryHidden(scifi.id, 'cat-vehicles', true);
+  assert.ok(!store.listEntries({ projectId: scifi.id }).some((e) => e.id === ship.id));
+  store.setCategoryHidden(scifi.id, 'cat-vehicles', false);
+  assert.ok(store.listEntries({ projectId: scifi.id }).some((e) => e.id === ship.id));
+
+  store.applyPreset(scifi.id, 'fantasy');
+  assert.ok(store.listCategories(scifi.id).some((c) => c.id === 'cat-magic'));
+  // global library always shows every category
+  assert.strictEqual(store.listCategories(null).length, 11);
+  lib.close();
+});
+
+test('custom category builder templates', async () => {
+  const { store, lib } = await setup();
+  const p = store.createProject({ name: 'One' });
+  assert.throws(() => store.createCategory({ name: 'Bad', template: { sections: [] } }), /at least one section/);
+  assert.throws(
+    () => store.createCategory({ name: 'Bad', template: { sections: [{ title: 'A', fields: [{ label: 'Mood', type: 'select', options: '' }] }] } }),
+    /needs at least one option/
+  );
+  const cat = store.createCategory({
+    projectId: p.id,
+    name: 'Gods',
+    icon: '⚡',
+    template: {
+      sections: [
+        { title: 'Identity', icon: '🪪', fields: [
+          { label: 'First name', type: 'text' },
+          { label: 'Last name', type: 'text' },
+          { label: 'Race', type: 'ref', refCategory: 'cat-races' },
+          { label: 'Domain', type: 'select', options: 'Sky, Sea, War' },
+        ] },
+      ],
+      groups: { singular: 'Avatar' },
+    },
+  });
+  assert.strictEqual(cat.template.sections[0].fields.length, 4);
+  assert.deepStrictEqual(cat.template.sections[0].fields[3].options, ['Sky', 'Sea', 'War']);
+  assert.strictEqual(cat.template.groups.plural, 'Avatars');
+
+  const god = store.createEntry({ projectId: p.id, categoryId: cat.id, name: 'Zera' });
+  const [section] = god.template.sections;
+  const [first, , race] = section.fields;
+  store.setDetail(god.id, section.key, first.key, 'Zera');
+  store.setDetail(god.id, section.key, race.key, 'Titan');
+
+  // removing a field keeps the text and its label
+  const edited = JSON.parse(JSON.stringify(cat.template));
+  edited.sections[0].fields = edited.sections[0].fields.filter((f) => f.key !== first.key);
+  store.updateCategory(cat.id, { template: edited });
+  const profile = store.entryProfile(god.id);
+  const labels = profile.sections.flatMap((s) => s.fields.map((f) => f.label));
+  assert.ok(labels.includes('First name'));
+  assert.ok(labels.includes('Race'));
+  assert.throws(() => store.updateCategory('cat-characters', { template: edited }), /Built-in/);
+  lib.close();
+});
+
+test('race dropdown options include project and global races', async () => {
+  const { store, lib } = await setup();
+  const p = store.createProject({ name: 'One' });
+  store.createEntry({ projectId: null, categoryId: 'cat-races', name: 'Elf' });
+  store.createEntry({ projectId: p.id, categoryId: 'cat-races', name: 'Gnome' });
+  const other = store.createProject({ name: 'Two' });
+  store.createEntry({ projectId: other.id, categoryId: 'cat-races', name: 'Orc' });
+  assert.deepStrictEqual(store.refOptions(p.id, 'cat-races').map((r) => r.name), ['Elf', 'Gnome']);
+  const hero = store.createEntry({ projectId: p.id, categoryId: 'cat-characters', name: 'Mira' });
+  store.setDetail(hero.id, 'basics', 'species', 'Elf');
+  assert.strictEqual(store.entryProfile(hero.id, { sections: ['basics'] }).sections[0].fields[0].value, 'Elf');
   lib.close();
 });

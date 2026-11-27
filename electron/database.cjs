@@ -136,15 +136,22 @@ const MIGRATIONS = [
     SELECT lower(hex(randomblob(16))), id, 'overview', 'overview', description, updated_at
     FROM entries WHERE description != '';
   `,
+
+  // v3: custom category templates (category builder) and per-project category visibility
+  `
+  ALTER TABLE categories ADD COLUMN template TEXT;
+  ALTER TABLE categories ADD COLUMN description TEXT NOT NULL DEFAULT '';
+
+  -- Categories a project has switched off (hidden, never deleted).
+  CREATE TABLE project_hidden_categories (
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    category_id TEXT NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+    PRIMARY KEY (project_id, category_id)
+  );
+  `,
 ];
 
-const BUILTIN_CATEGORIES = [
-  { id: 'cat-characters', name: 'Characters', icon: '🧑', kind: 'characters' },
-  { id: 'cat-world', name: 'World & Locations', icon: '🏰', kind: 'world' },
-  { id: 'cat-items', name: 'Items & Props', icon: '🗝️', kind: 'items' },
-  { id: 'cat-scenes', name: 'Scenes', icon: '🎬', kind: 'scenes' },
-  { id: 'cat-lore', name: 'Lore & Notes', icon: '📜', kind: 'lore' },
-];
+const { BUILTIN_CATEGORIES } = require('./templates.cjs');
 
 let SQL = null;
 
@@ -186,6 +193,7 @@ class Database {
          VALUES (?, NULL, ?, ?, ?, 1, ?)`,
         [c.id, c.name, c.icon, c.kind, i]
       );
+      this.db.run('UPDATE categories SET sort_order = ? WHERE id = ? AND builtin = 1', [i, c.id]);
     });
     if (startVersion !== version || !fs.existsSync(this.file)) this.save();
   }

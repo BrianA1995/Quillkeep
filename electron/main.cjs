@@ -193,7 +193,10 @@ function registerIpc() {
   handle('projects:update', (id, data) => store.updateProject(id, data));
   handle('projects:delete', (id) => store.deleteProject(id));
 
-  handle('categories:list', (projectId) => store.listCategories(projectId));
+  handle('categories:list', (projectId, opts) => store.listCategories(projectId, opts));
+  handle('categories:setHidden', (projectId, categoryId, hidden) => store.setCategoryHidden(projectId, categoryId, hidden));
+  handle('categories:applyPreset', (projectId, preset) => store.applyPreset(projectId, preset));
+  handle('entries:refOptions', (projectId, categoryId) => store.refOptions(projectId, categoryId));
   handle('categories:create', (data) => store.createCategory(data));
   handle('categories:update', (id, data) => store.updateCategory(id, data));
   handle('categories:delete', (id) => store.deleteCategory(id));

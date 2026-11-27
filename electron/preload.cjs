@@ -6,6 +6,7 @@ const CHANNELS = [
   'library:change', 'library:openFolder', 'library:backup',
   'projects:list', 'projects:get', 'projects:create', 'projects:update', 'projects:delete',
   'categories:list', 'categories:create', 'categories:update', 'categories:delete',
+  'categories:setHidden', 'categories:applyPreset', 'entries:refOptions',
   'entries:list', 'entries:get', 'entries:create', 'entries:update', 'entries:delete', 'entries:reorder',
   'entries:makeGlobal', 'entries:copy', 'entries:linkGlobals', 'entries:unlinkGlobal', 'entries:availableGlobals',
   'images:pick', 'images:import', 'images:update', 'images:delete', 'images:reorder', 'images:setPrimary',

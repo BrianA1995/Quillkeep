@@ -20,7 +20,10 @@ export const api = {
   updateProject: (id, data) => call('projects:update', id, data),
   deleteProject: (id) => call('projects:delete', id),
 
-  listCategories: (projectId) => call('categories:list', projectId),
+  listCategories: (projectId, opts) => call('categories:list', projectId, opts),
+  setCategoryHidden: (projectId, categoryId, hidden) => call('categories:setHidden', projectId, categoryId, hidden),
+  applyPreset: (projectId, preset) => call('categories:applyPreset', projectId, preset),
+  refOptions: (projectId, categoryId) => call('entries:refOptions', projectId, categoryId),
   createCategory: (data) => call('categories:create', data),
   updateCategory: (id, data) => call('categories:update', id, data),
   deleteCategory: (id) => call('categories:delete', id),

@@ -1,0 +1,45 @@
+// Explanations shown by the ⓘ info icons throughout the app.
+export const HELP = {
+  globalLibrary:
+    'The Global Library holds characters, races, places and more that you want to reuse. Add them to any project with “Add from Global”. Editing a global entry updates it everywhere it’s used.',
+  projectCategories:
+    'Turn categories on or off for this project. A sci-fi story might hide Magic & Powers; a fantasy might hide Technology. Hiding a category never deletes anything.',
+  categoryTabs: 'Categories group your entries. Click one to see only that kind of entry, or All to see everything.',
+  addCategory:
+    'Create your own category with the builder: choose the sections and fields (names, dropdowns, links to races…) every entry in it will have.',
+  addFromGlobal: 'Bring entries from the Global Library into this project. They stay linked, so edits show up everywhere.',
+  search: 'Searches names, summaries, every profile detail, tags, outfits and image captions.',
+  reorder: 'Use the ◀ ▶ arrows on a card to change the order. In Scenes, the order is the scene number.',
+
+  category: 'Which category this entry belongs to. Changing it switches the profile layout; nothing you wrote is lost.',
+  summary: 'A single line shown under the name on cards. Keep it short, like “Exiled princess turned smuggler”.',
+  tags: 'Short keywords for grouping and finding things, e.g. “Act 1”, “villain”, “northern”. Type one and press Enter. Search finds entries by tag.',
+  notes: 'A scratchpad for loose ideas, questions and to-dos about this entry. It isn’t part of the profile.',
+  profile:
+    'The organized description of this entry, split into sections. Fill in as much or as little as you like. Each part is stored separately, so the AI can later look up exactly what it needs (e.g. just personality).',
+  sectionNav: 'Jump to a section. The numbers show how many fields you’ve filled in.',
+  addDetail: 'Add your own field to this section, e.g. “Favorite food” or “Recurring dream”.',
+  addSection: 'Add a whole new section to this entry only, e.g. “Magic” or “Romance”.',
+  customValue: 'Every dropdown has a “Custom…” option, so you’re never limited to the list.',
+  connections:
+    'Link this entry to others, e.g. the characters and places in a scene, or a character’s allies. Give each link a role. Links show up on both entries.',
+  referencedBy: 'Other entries that link to this one.',
+  globalBadge: 'Global entries live in the Global Library and can be used in many projects at once.',
+  makeGlobal: 'Move this entry to the Global Library so other projects can use it too. It stays in this project.',
+  makeCopy: 'Replace the shared global version in this project with a separate copy that only this project uses.',
+  copyProfile: 'Copies everything you’ve filled in as neatly formatted text, ready to paste anywhere.',
+
+  groups:
+    'Separate sets of images for this entry. For characters, make one per outfit (e.g. “Battle Armor”) and add front, back and side views of each.',
+  viewLabel: 'Which view or angle this image shows: front, side, close-up… This helps you (and the AI) pick the right picture.',
+  caption: 'Notes about what this specific image shows.',
+  mainImage: 'The main image is the cover shown on cards and in lists.',
+  aiDescription: 'Coming soon: a local vision AI will describe each image automatically, so the story AI knows what it shows.',
+
+  storage:
+    'Everything is saved in this folder: the database (library.db), your images, thumbnails and automatic backups. You can move it, for example to a bigger drive or a synced folder.',
+  backup: 'Saves a full copy of your library (database and images) to a folder you choose.',
+  theme: 'How the app looks. Old Book is the default parchment and leather style.',
+  cardSize: 'How big entry cards appear in the grids.',
+  preset: 'Starts the project with the categories that fit the genre. You can change them any time from the project’s Categories button.',
+};

@@ -45,12 +45,25 @@ export default function App() {
   }, [info?.settings?.gridSize]);
 
   const newProject = useCallback(async () => {
+    let presets = [];
+    try {
+      presets = (await api.templates()).presets;
+    } catch {
+      presets = [];
+    }
     const values = await dialogs.form({
       title: 'New Project',
       okLabel: 'Create Project',
       fields: [
         { name: 'name', label: 'Project name', required: true, placeholder: 'e.g. The Lantern Keeper' },
         { name: 'description', label: 'Description (optional)', type: 'textarea', placeholder: 'Premise, genre, tone…' },
+        {
+          name: 'preset',
+          label: 'Kind of story (sets the starting categories, change any time)',
+          type: 'select',
+          value: 'fantasy',
+          options: presets.map((p) => ({ value: p.key, label: p.label })),
+        },
       ],
     });
     if (!values) return;

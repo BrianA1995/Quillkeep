@@ -1,7 +1,7 @@
 // All story data operations. Every function works against the currently
 // open library (getLib() so the library can be swapped when the user moves it).
 const { randomUUID } = require('crypto');
-const { TEMPLATES, templateFor } = require('./templates.cjs');
+const { templateFor, BUILTIN_CATEGORIES, PRESETS, normalizeTemplate } = require('./templates.cjs');
 
 const now = () => new Date().toISOString();
 
@@ -63,7 +63,7 @@ function createStore(getLib) {
     return requireRow('SELECT * FROM projects WHERE id = ?', [id], 'Project');
   }
 
-  function createProject({ name, description = '' }) {
+  function createProject({ name, description = '', preset = null }) {
     if (!name || !name.trim()) throw new Error('Project name is required');
     const id = randomUUID();
     const t = now();
@@ -76,6 +76,7 @@ function createStore(getLib) {
         t,
       ])
     );
+    if (preset && preset !== 'all') applyPreset(id, preset);
     return getProject(id);
   }
 
@@ -110,41 +111,109 @@ function createStore(getLib) {
   }
 
   // ---------- Categories ----------
-  function listCategories(projectId = null) {
+  function parseCategory(c) {
+    if (!c) return c;
+    let template = null;
+    if (c.template) {
+      try {
+        template = JSON.parse(c.template);
+      } catch {
+        template = null;
+      }
+    }
+    return { ...c, template, hidden: !!c.hidden };
+  }
+
+  // The profile template for a category: its own (from the builder) or the built-in one for its kind.
+  function resolveTemplate(category) {
+    const c = typeof category.template === 'string' || category.template === null ? parseCategory(category) : category;
+    return c.template || templateFor(c.kind);
+  }
+
+  // includeHidden: also return categories this project has switched off (flagged hidden).
+  function listCategories(projectId = null, { includeHidden = false } = {}) {
     const s = scope(projectId);
-    return db().all(
+    const rows = db().all(
       `SELECT c.*,
-         (SELECT COUNT(*) FROM entries e WHERE e.category_id = c.id AND ${s.sql}) AS entry_count
+         (SELECT COUNT(*) FROM entries e WHERE e.category_id = c.id AND ${s.sql}) AS entry_count,
+         ${projectId ? 'EXISTS (SELECT 1 FROM project_hidden_categories h WHERE h.project_id = ? AND h.category_id = c.id)' : '0'} AS hidden
        FROM categories c
        WHERE c.project_id IS NULL ${projectId ? 'OR c.project_id = ?' : ''}
        ORDER BY c.builtin DESC, c.sort_order, c.name COLLATE NOCASE`,
-      projectId ? [...s.params, projectId] : s.params
-    );
+      projectId ? [...s.params, projectId, projectId] : s.params
+    ).map(parseCategory);
+    return includeHidden ? rows : rows.filter((c) => !c.hidden);
   }
 
-  function createCategory({ projectId = null, name, icon = '📁' }) {
+  function setCategoryHidden(projectId, categoryId, hidden) {
+    getProject(projectId);
+    requireRow('SELECT id FROM categories WHERE id = ?', [categoryId], 'Category');
+    db().tx(() => {
+      if (hidden) {
+        db().run('INSERT OR IGNORE INTO project_hidden_categories (project_id, category_id) VALUES (?, ?)', [projectId, categoryId]);
+      } else {
+        db().run('DELETE FROM project_hidden_categories WHERE project_id = ? AND category_id = ?', [projectId, categoryId]);
+      }
+    });
+  }
+
+  // Switch a project to a genre preset: built-ins not in the preset are hidden.
+  function applyPreset(projectId, presetKey) {
+    const preset = PRESETS.find((p) => p.key === presetKey);
+    if (!preset) throw new Error('Unknown preset');
+    db().tx(() => {
+      for (const c of BUILTIN_CATEGORIES) {
+        if (preset.categories.includes(c.id)) {
+          db().run('DELETE FROM project_hidden_categories WHERE project_id = ? AND category_id = ?', [projectId, c.id]);
+        } else {
+          db().run('INSERT OR IGNORE INTO project_hidden_categories (project_id, category_id) VALUES (?, ?)', [projectId, c.id]);
+        }
+      }
+    });
+  }
+
+  function createCategory({ projectId = null, name, icon = '📁', description = '', template = null }) {
     if (!name || !name.trim()) throw new Error('Category name is required');
+    const tpl = template ? normalizeTemplate(template) : null;
     const id = randomUUID();
     const max = db().get('SELECT COALESCE(MAX(sort_order), 0) AS m FROM categories').m;
     db().tx(() =>
       db().run(
-        'INSERT INTO categories (id, project_id, name, icon, kind, builtin, sort_order) VALUES (?, ?, ?, ?, ?, 0, ?)',
-        [id, projectId, name.trim(), icon || '📁', 'custom', max + 1]
+        `INSERT INTO categories (id, project_id, name, icon, kind, builtin, sort_order, template, description)
+         VALUES (?, ?, ?, ?, 'custom', 0, ?, ?, ?)`,
+        [id, projectId, name.trim(), icon || '📁', max + 1, tpl ? JSON.stringify(tpl) : null, String(description || '')]
       )
     );
-    return db().get('SELECT * FROM categories WHERE id = ?', [id]);
+    return parseCategory(db().get('SELECT * FROM categories WHERE id = ?', [id]));
   }
 
-  function updateCategory(id, { name, icon }) {
-    const c = requireRow('SELECT * FROM categories WHERE id = ?', [id], 'Category');
+  function updateCategory(id, { name, icon, description, template }) {
+    const c = parseCategory(requireRow('SELECT * FROM categories WHERE id = ?', [id], 'Category'));
+    if (template !== undefined && c.builtin) throw new Error('Built-in category layouts cannot be changed');
+    const tpl = template ? normalizeTemplate(template, c.template || templateFor(c.kind)) : c.template;
     db().tx(() =>
-      db().run('UPDATE categories SET name = ?, icon = ? WHERE id = ?', [
+      db().run('UPDATE categories SET name = ?, icon = ?, description = ?, template = ? WHERE id = ?', [
         name && name.trim() ? name.trim() : c.name,
         icon || c.icon,
+        description !== undefined ? String(description) : c.description,
+        tpl ? JSON.stringify(tpl) : null,
         id,
       ])
     );
-    return db().get('SELECT * FROM categories WHERE id = ?', [id]);
+    return parseCategory(db().get('SELECT * FROM categories WHERE id = ?', [id]));
+  }
+
+  // Names of entries in a category, for "pick from category" dropdowns (e.g. Race).
+  // Includes everything visible in the project plus every global entry.
+  function refOptions(projectId, categoryId) {
+    const s = scope(projectId);
+    return db()
+      .all(
+        `SELECT DISTINCT e.id, e.name FROM entries e
+         WHERE e.category_id = ? AND (${s.sql} OR e.project_id IS NULL)
+         ORDER BY e.name COLLATE NOCASE`,
+        [categoryId, ...s.params]
+      );
   }
 
   function deleteCategory(id) {
@@ -160,6 +229,10 @@ function createStore(getLib) {
     const s = scope(projectId);
     const where = [s.sql];
     const params = [...s.params];
+    if (projectId) {
+      where.push('e.category_id NOT IN (SELECT category_id FROM project_hidden_categories WHERE project_id = ?)');
+      params.push(projectId);
+    }
     if (categoryId) {
       where.push('e.category_id = ?');
       params.push(categoryId);
@@ -182,7 +255,8 @@ function createStore(getLib) {
   function getEntry(id) {
     const entry = parseEntry(requireRow(`${ENTRY_SELECT} WHERE e.id = ?`, [id], 'Entry'));
     entry.images = db().all('SELECT * FROM images WHERE entry_id = ? ORDER BY sort_order, created_at', [id]);
-    entry.template_kind = TEMPLATES[entry.category_kind] ? entry.category_kind : 'custom';
+    entry.template_kind = entry.category_kind;
+    entry.template = resolveTemplate(db().get('SELECT * FROM categories WHERE id = ?', [entry.category_id]));
     entry.details = db().all('SELECT * FROM entry_details WHERE entry_id = ? ORDER BY sort_order, rowid', [id]);
     entry.sections = db().all('SELECT * FROM entry_sections WHERE entry_id = ? ORDER BY sort_order, created_at', [id]);
     entry.groups = db().all(
@@ -399,8 +473,9 @@ function createStore(getLib) {
       .all(
         `${ENTRY_SELECT} WHERE e.project_id IS NULL
            AND e.id NOT IN (SELECT entry_id FROM project_global_links WHERE project_id = ?)
+           AND e.category_id NOT IN (SELECT category_id FROM project_hidden_categories WHERE project_id = ?)
          ORDER BY c.sort_order, e.name COLLATE NOCASE`,
-        [projectId]
+        [projectId, projectId]
       )
       .map(parseEntry);
   }
@@ -487,11 +562,11 @@ function createStore(getLib) {
 
   function entryTemplate(entryId) {
     const row = requireRow(
-      'SELECT e.id, c.kind FROM entries e JOIN categories c ON c.id = e.category_id WHERE e.id = ?',
+      'SELECT c.* FROM entries e JOIN categories c ON c.id = e.category_id WHERE e.id = ?',
       [entryId],
       'Entry'
     );
-    return templateFor(row.kind);
+    return resolveTemplate(row);
   }
 
   // Checks that a section/field pair is valid for this entry.
@@ -662,7 +737,9 @@ function createStore(getLib) {
   // exactly what it needs.
   function entryProfile(id, { sections = null } = {}) {
     const e = getEntry(id);
-    const tpl = templateFor(e.template_kind);
+    const tpl = e.template;
+    const archivedLabel = (sectionKey, fieldKey) =>
+      (tpl.archived || []).find((a) => a.section === sectionKey && a.key === fieldKey)?.label || fieldKey.replace(/_/g, ' ');
     const byKey = {};
     for (const d of e.details) (byKey[d.section_key] ||= []).push(d);
     const out = [];
@@ -679,7 +756,7 @@ function createStore(getLib) {
         fields.push({ key: d.field_key, label: d.label, value: d.value });
       }
       for (const d of rows.filter((r) => !r.field_key.startsWith('custom-') && !s.fields.some((f) => f.key === r.field_key) && r.value)) {
-        fields.push({ key: d.field_key, label: d.field_key.replace(/_/g, ' '), value: displayValue(d.value) });
+        fields.push({ key: d.field_key, label: archivedLabel(s.key, d.field_key), value: displayValue(d.value) });
       }
       if (fields.length) out.push({ key: s.key, title: s.title, fields });
     }
@@ -693,7 +770,7 @@ function createStore(getLib) {
       out.push({
         key: 'other',
         title: 'Other details',
-        fields: leftovers.map((d) => ({ key: d.field_key, label: d.label || d.field_key.replace(/_/g, ' '), value: displayValue(d.value) })),
+        fields: leftovers.map((d) => ({ key: d.field_key, label: d.label || archivedLabel(d.section_key, d.field_key), value: displayValue(d.value) })),
       });
     }
     const groupsLabel = tpl.groups ? tpl.groups.plural : 'Image sets';
@@ -786,7 +863,8 @@ function createStore(getLib) {
     setDetail, addCustomField, renameDetail, removeDetail, addSection, renameSection, removeSection,
     createGroup, updateGroup, deleteGroup, reorderGroups, setImageGroup,
     entryProfile, entryProfileText,
-    templates: () => TEMPLATES,
+    templates: () => ({ templates: require('./templates.cjs').TEMPLATES, presets: PRESETS, builtins: BUILTIN_CATEGORIES }),
+    setCategoryHidden, applyPreset, refOptions, resolveTemplate,
   };
 }
 

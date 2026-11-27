@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useDialogs } from './Dialogs.jsx';
 import { AutoField } from './Fields.jsx';
+import InfoTip from './InfoTip.jsx';
+import { HELP } from '../help.js';
 
 const parseList = (value) => {
   if (!value) return [];
@@ -86,7 +88,30 @@ function MultiField({ value, options, onSave }) {
   );
 }
 
-function FieldInput({ field, value, onSave }) {
+// Dropdown of entries from another category (e.g. Race → Races & Species).
+function RefField({ value, field, projectId, onSave, onOpenEntry }) {
+  const [options, setOptions] = useState(null);
+  useEffect(() => {
+    api.refOptions(projectId, field.refCategory).then(setOptions).catch(() => setOptions([]));
+  }, [projectId, field.refCategory]);
+  const names = useMemo(() => (options || []).map((o) => o.name), [options]);
+  if (options === null) return <select disabled><option>Loading…</option></select>;
+  const match = options.find((o) => o.name === value);
+  return (
+    <div className="ref-field">
+      <div className="ref-row">
+        <SelectField value={value} options={names} onSave={onSave} />
+        {match && onOpenEntry && (
+          <button className="icon-btn" title={`Open ${value}`} onClick={() => onOpenEntry(match.id)}>↗</button>
+        )}
+      </div>
+      {names.length === 0 && <span className="hint">Nothing to pick yet. Create entries in that category first, or use Custom….</span>}
+    </div>
+  );
+}
+
+function FieldInput({ field, value, onSave, projectId, onOpenEntry }) {
+  if (field.type === 'ref') return <RefField value={value} field={field} projectId={projectId} onSave={onSave} onOpenEntry={onOpenEntry} />;
   if (field.type === 'select') return <SelectField value={value} options={field.options || []} onSave={onSave} />;
   if (field.type === 'multi') return <MultiField value={value} options={field.options || []} onSave={onSave} />;
   if (field.type === 'textarea') {
@@ -109,7 +134,7 @@ function CustomDetail({ detail, onRename, onSave, onRemove }) {
 
 const isFilled = (d) => d && d.value && d.value !== '[]';
 
-export default function ProfileSections({ entry, template, onChanged }) {
+export default function ProfileSections({ entry, template, projectId, onChanged, onOpenEntry }) {
   const dialogs = useDialogs();
   const storageKey = `profile-open-${entry.template_kind}`;
   const [open, setOpen] = useState(() => {
@@ -253,7 +278,10 @@ export default function ProfileSections({ entry, template, onChanged }) {
   return (
     <div className="profile">
       <div className="profile-head">
-        <h3>Profile <span className="meta">· {totalFilled} detail{totalFilled === 1 ? '' : 's'} written</span></h3>
+        <h3>
+          Profile <InfoTip text={HELP.profile} />
+          <span className="meta"> · {totalFilled} detail{totalFilled === 1 ? '' : 's'} written</span>
+        </h3>
         <div className="row">
           <button className="btn btn-small" onClick={() => setOpen(new Set(sections.map((s) => s.key)))}>Expand all</button>
           <button className="btn btn-small" onClick={() => setOpen(new Set())}>Collapse all</button>
@@ -268,6 +296,7 @@ export default function ProfileSections({ entry, template, onChanged }) {
           </button>
         ))}
         <button className="section-chip add" onClick={addSection}>＋ Section</button>
+        <InfoTip text={`${HELP.sectionNav} ${HELP.addSection}`} />
       </div>
 
       {sections.map((s) => {
@@ -300,14 +329,27 @@ export default function ProfileSections({ entry, template, onChanged }) {
                 <div className="bucket-grid">
                   {s.fields.map(({ field, detail }) => (
                     <div key={field.key} className={`field ${field.type === 'textarea' || field.type === 'multi' ? 'field-wide' : ''}`}>
-                      <span>{field.label}</span>
-                      <FieldInput field={field} value={detail?.value || ''} onSave={(v) => run(() => api.setDetail(entry.id, s.key, field.key, v))} />
+                      <span>
+                        {field.label}
+                        {field.help && <InfoTip text={field.help} />}
+                      </span>
+                      <FieldInput
+                        field={field}
+                        value={detail?.value || ''}
+                        projectId={projectId}
+                        onOpenEntry={onOpenEntry}
+                        onSave={(v) => run(() => api.setDetail(entry.id, s.key, field.key, v))}
+                      />
                     </div>
                   ))}
                   {s.orphans.map((d) => (
                     <div key={d.id} className="field field-wide custom-detail">
                       <div className="custom-detail-head">
-                        <span className="custom-label-static">{d.label || d.field_key.replace(/_/g, ' ')}</span>
+                        <span className="custom-label-static">
+                          {d.label ||
+                            (template.archived || []).find((a) => a.section === d.section_key && a.key === d.field_key)?.label ||
+                            d.field_key.replace(/_/g, ' ')}
+                        </span>
                         <button className="icon-btn small" title="Remove this detail" onClick={() => removeDetail(d)}>✕</button>
                       </div>
                       <AutoField multiline rows={2} value={d.value} onSave={(v) => run(() => api.setDetail(entry.id, d.section_key, d.field_key, v))} />
@@ -324,7 +366,10 @@ export default function ProfileSections({ entry, template, onChanged }) {
                   ))}
                 </div>
                 {s.key !== '__other' && (
-                  <button className="btn btn-small add-detail" onClick={() => addDetail(s)}>＋ Add a detail</button>
+                  <div className="row">
+                    <button className="btn btn-small add-detail" onClick={() => addDetail(s)}>＋ Add a detail</button>
+                    <InfoTip text={HELP.addDetail} />
+                  </div>
                 )}
               </div>
             )}

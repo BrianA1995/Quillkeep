@@ -34,6 +34,15 @@ The renderer runs sandboxed with `contextIsolation` and no Node access. Every ac
 | `entry_sections` | Custom sections added to a single entry |
 | `image_groups` | Named image sets on an entry: Outfits / Areas / Shots / Variants. `images.group_id` points here |
 
+### Categories
+- Built-in categories (`BUILTIN_CATEGORIES` in `templates.cjs`) use the template for their `kind`.
+- Custom categories made with the builder store their own template as JSON in `categories.template`.
+  `normalizeTemplate()` validates it, assigns stable keys, and records removed fields in `archived`
+  so existing text keeps its label.
+- `project_hidden_categories` lists the categories a project has switched off. `PRESETS` maps genres to built-ins.
+- Field type `ref` (`refCategory: '<category id>'`) is a dropdown of entry names from that category, covering the
+  project plus all global entries (`store.refOptions`). The chosen name is stored as plain text.
+
 ### Profile templates
 `electron/templates.cjs` defines the sections and fields for each category kind (`characters`, `world`,
 `scenes`, `items`, `lore`, `custom`), including the dropdown options and the name of each kind's image groups.
