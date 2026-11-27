@@ -1,0 +1,46 @@
+# AI Story Telling
+
+A Windows desktop app for building stories visually. Organize **projects** into characters, worlds, items,
+scenes and your own categories. Give every entry **multiple images** (front, side, close-up, outfits, day/night…)
+so the story can be shown from every angle. Anything can be made **global** so you can reuse it in every project.
+
+AI features (a local vision model that describes images, and story AI) are the next stage. The data model is already prepared for them.
+
+## Features
+
+- Projects with built-in and custom categories
+- Global Library shared by all projects (linked, so an edit shows up everywhere, or copied as a separate version)
+- Multi-image galleries with view labels, captions, reordering, a main image and a full-screen viewer
+- Drag and drop images from File Explorer
+- Connections between entries (e.g. the characters and locations in a scene)
+- Scene ordering, tags and full-text search
+- A local library folder you can change in **Preferences**, with automatic database backups
+- An **Old Book** look by default (parchment and leather), with Light and Dark themes available in Preferences
+
+See [CHANGELOG.md](CHANGELOG.md) for the full list of changes, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it is built.
+
+## Getting started
+
+Requirements: [Node.js](https://nodejs.org/) 22.12 or newer, on Windows 10/11.
+
+```powershell
+npm install        # install dependencies
+npm run dev        # run with live reload while developing
+npm start          # build the UI and run the app
+npm test           # run the data-layer tests
+npm run dist       # build a Windows installer into release\
+```
+
+## Where is my data?
+
+By default: `Documents\AI Story Telling Library`. Change it in **Preferences → Change Library Location…**.
+
+```
+AI Story Telling Library\
+  library.db     all projects, entries, captions, links (SQLite)
+  images\        your original images (stored once, named by content hash)
+  thumbs\        generated thumbnails
+  backups\       automatic database backups (last 10 starts)
+```
+
+To back up everything, use **File → Back Up Library…** or copy that folder.

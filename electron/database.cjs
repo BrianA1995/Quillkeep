@@ -1,0 +1,199 @@
+// SQLite database for all story metadata. Uses sql.js (SQLite compiled to
+// WebAssembly) so no native build tools are needed on Windows. The whole
+// database is held in memory and written atomically to library.db after
+// every change.
+const fs = require('fs');
+const path = require('path');
+const initSqlJs = require('sql.js');
+
+const MIGRATIONS = [
+  // v1: initial schema
+  `
+  CREATE TABLE projects (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  -- project_id NULL = category available in every project and the global library
+  CREATE TABLE categories (
+    id TEXT PRIMARY KEY,
+    project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    icon TEXT NOT NULL DEFAULT '📁',
+    kind TEXT NOT NULL DEFAULT 'custom',
+    builtin INTEGER NOT NULL DEFAULT 0,
+    sort_order INTEGER NOT NULL DEFAULT 0
+  );
+
+  -- project_id NULL = global entry (lives in the Global Library and can be
+  -- linked into any number of projects through project_global_links)
+  CREATE TABLE entries (
+    id TEXT PRIMARY KEY,
+    project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,
+    category_id TEXT NOT NULL REFERENCES categories(id),
+    name TEXT NOT NULL,
+    summary TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    tags TEXT NOT NULL DEFAULT '[]',
+    primary_image_id TEXT,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_entries_project ON entries(project_id, category_id);
+
+  CREATE TABLE project_global_links (
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+    added_at TEXT NOT NULL,
+    PRIMARY KEY (project_id, entry_id)
+  );
+
+  -- Each entry can hold many images (front/side/close-up views, etc.).
+  -- file_path / thumb_path are RELATIVE to the library folder so the
+  -- library can be moved. ai_* columns are reserved for the vision model.
+  CREATE TABLE images (
+    id TEXT PRIMARY KEY,
+    entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+    file_path TEXT NOT NULL,
+    thumb_path TEXT,
+    original_name TEXT NOT NULL DEFAULT '',
+    sha256 TEXT NOT NULL,
+    width INTEGER,
+    height INTEGER,
+    file_size INTEGER,
+    view_label TEXT NOT NULL DEFAULT '',
+    caption TEXT NOT NULL DEFAULT '',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    ai_description TEXT,
+    ai_tags TEXT,
+    ai_model TEXT,
+    ai_described_at TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_images_entry ON images(entry_id, sort_order);
+  CREATE INDEX idx_images_hash ON images(sha256);
+
+  -- Relationships between entries, e.g. a scene -> the characters in it.
+  CREATE TABLE entry_links (
+    id TEXT PRIMARY KEY,
+    from_entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+    to_entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+    role TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    UNIQUE (from_entry_id, to_entry_id)
+  );
+  `,
+];
+
+const BUILTIN_CATEGORIES = [
+  { id: 'cat-characters', name: 'Characters', icon: '🧑', kind: 'characters' },
+  { id: 'cat-world', name: 'World & Locations', icon: '🏰', kind: 'world' },
+  { id: 'cat-items', name: 'Items & Props', icon: '🗝️', kind: 'items' },
+  { id: 'cat-scenes', name: 'Scenes', icon: '🎬', kind: 'scenes' },
+  { id: 'cat-lore', name: 'Lore & Notes', icon: '📜', kind: 'lore' },
+];
+
+let SQL = null;
+
+class Database {
+  static async open(file) {
+    if (!SQL) {
+      const wasmPath = require.resolve('sql.js/dist/sql-wasm.wasm');
+      SQL = await initSqlJs({ wasmBinary: fs.readFileSync(wasmPath) });
+    }
+    const db = new Database();
+    db.file = file;
+    db.db = fs.existsSync(file) ? new SQL.Database(fs.readFileSync(file)) : new SQL.Database();
+    db.db.run('PRAGMA foreign_keys = ON');
+    db.migrate();
+    return db;
+  }
+
+  migrate() {
+    this.db.run('CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)');
+    const row = this.get('SELECT version FROM schema_version');
+    let version = row ? row.version : 0;
+    if (!row) this.db.run('INSERT INTO schema_version (version) VALUES (0)');
+    const startVersion = version;
+    while (version < MIGRATIONS.length) {
+      this.db.run('BEGIN');
+      try {
+        this.db.exec(MIGRATIONS[version]);
+        version += 1;
+        this.db.run('UPDATE schema_version SET version = ?', [version]);
+        this.db.run('COMMIT');
+      } catch (err) {
+        this.db.run('ROLLBACK');
+        throw err;
+      }
+    }
+    BUILTIN_CATEGORIES.forEach((c, i) => {
+      this.db.run(
+        `INSERT OR IGNORE INTO categories (id, project_id, name, icon, kind, builtin, sort_order)
+         VALUES (?, NULL, ?, ?, ?, 1, ?)`,
+        [c.id, c.name, c.icon, c.kind, i]
+      );
+    });
+    if (startVersion !== version || !fs.existsSync(this.file)) this.save();
+  }
+
+  all(sql, params = []) {
+    const stmt = this.db.prepare(sql);
+    try {
+      stmt.bind(params.map((p) => (p === undefined ? null : p)));
+      const rows = [];
+      while (stmt.step()) rows.push(stmt.getAsObject());
+      return rows;
+    } finally {
+      stmt.free();
+    }
+  }
+
+  get(sql, params = []) {
+    return this.all(sql, params)[0];
+  }
+
+  run(sql, params = []) {
+    this.db.run(sql, params.map((p) => (p === undefined ? null : p)));
+  }
+
+  // Runs fn inside a transaction and saves to disk on success.
+  tx(fn) {
+    this.db.run('BEGIN');
+    let result;
+    try {
+      result = fn();
+      this.db.run('COMMIT');
+    } catch (err) {
+      this.db.run('ROLLBACK');
+      throw err;
+    }
+    this.save();
+    return result;
+  }
+
+  save() {
+    const data = this.db.export();
+    // export() resets connection pragmas in sql.js
+    this.db.run('PRAGMA foreign_keys = ON');
+    fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    const tmp = this.file + '.tmp';
+    fs.writeFileSync(tmp, Buffer.from(data));
+    fs.renameSync(tmp, this.file);
+  }
+
+  close() {
+    if (this.db) {
+      this.save();
+      this.db.close();
+      this.db = null;
+    }
+  }
+}
+
+module.exports = { Database, BUILTIN_CATEGORIES };

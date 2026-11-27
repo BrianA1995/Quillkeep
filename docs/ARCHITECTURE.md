@@ -1,0 +1,49 @@
+# Architecture
+
+## Overview
+
+```
+electron/            Main process (Node): owns the data, files and windows
+  main.cjs           app lifecycle, menu, window, IPC handlers, storyimg:// protocol, library moves/backups
+  preload.cjs        safe bridge: exposes window.storyApi (an allow-list of IPC channels)
+  settings.cjs       app preferences in %APPDATA%\ai-story-telling\settings.json
+  library.cjs        library folder: open, image import/thumbnails, file clean-up, copy/move
+  database.cjs       SQLite via sql.js, schema migrations, atomic saves
+  store.cjs          all data operations (projects, categories, entries, images, links)
+src/                 Renderer (React, built by Vite)
+  App.jsx            top-level navigation, theme, menu events
+  components/        Sidebar, HomeView, Workspace (category grid), EntryDetail, ImageGallery, Lightbox,
+                     dialogs, Preferences, global/link pickers
+tests/               node:test tests for the data layer
+```
+
+The renderer runs sandboxed with `contextIsolation` and no Node access. Every action is an IPC call
+(`entries:update`, `images:import`, …) that returns `{ ok, data }` or `{ ok, error }`.
+
+## Data model (SQLite)
+
+| Table | Purpose |
+| --- | --- |
+| `projects` | A story project |
+| `categories` | Built-in and custom categories. `project_id NULL` = shared by every project |
+| `entries` | Characters, places, scenes, etc. `project_id NULL` = **global** entry |
+| `project_global_links` | Which global entries are used in which projects |
+| `images` | Many per entry: `file_path`, `thumb_path` (relative to the library), `view_label`, `caption`, `sort_order`, `sha256`, and **`ai_description`, `ai_tags`, `ai_model`, `ai_described_at`** reserved for vision AI |
+| `entry_links` | Relationships between entries (scene → characters) with a `role` |
+| `schema_version` | Migration version. Add new migrations to the end of `MIGRATIONS` in `database.cjs` |
+
+### Global vs project entries
+- A project shows its own entries plus the global entries linked to it.
+- *Make Global* sets `project_id = NULL` and links the entry back to its project.
+- *Copy* duplicates the entry and its image rows. The image files themselves are shared, because they are stored by content.
+
+### Image storage
+Images are copied to `images/<first 2 hash chars>/<sha256>.<ext>`, so identical files are stored once.
+A file is deleted only when no image row references it any more. All paths are relative to the library folder,
+so moving the library only means copying the folder and updating `settings.json`.
+
+## Plan for the AI stage
+1. Add an `ai/` module in the main process that runs the local vision model.
+2. Queue images where `ai_description IS NULL`, then write `ai_description`, `ai_tags`, `ai_model` and `ai_described_at`.
+3. The UI already shows `ai_description` in the image panel, and search already covers it.
+4. Story AI can build its context from an entry, its images' captions and descriptions, and its `entry_links`.
