@@ -853,7 +853,81 @@ function createStore(getLib) {
       .map(parseEntry);
   }
 
+  // ---------- Story (nested sections of written text) ----------
+  // Everything needed to show the story and tag names in it.
+  function storyData(projectId) {
+    getProject(projectId);
+    const aliases = {};
+    for (const d of db().all("SELECT entry_id, value FROM entry_details WHERE section_key = 'basics' AND field_key = 'aliases'")) {
+      aliases[d.entry_id] = displayValue(d.value).split(',').map((a) => a.trim()).filter(Boolean);
+    }
+    return {
+      nodes: db().all('SELECT * FROM story_nodes WHERE project_id = ? ORDER BY sort_order, created_at', [projectId]),
+      terms: db().all('SELECT term, entry_id FROM story_terms WHERE project_id = ?', [projectId]),
+      entries: listEntries({ projectId }).map((e) => ({
+        id: e.id, name: e.name, kind: e.category_kind, icon: e.category_icon, summary: e.summary,
+        cover: e.cover_thumb || e.cover_file, aliases: aliases[e.id] || [],
+      })),
+    };
+  }
+
+  const storyNode = (id) => requireRow('SELECT * FROM story_nodes WHERE id = ?', [id], 'Story section');
+
+  function createStoryNode({ projectId, parentId = null, title }) {
+    if (!title || !title.trim()) throw new Error('Title is required');
+    getProject(projectId);
+    if (parentId && storyNode(parentId).project_id !== projectId) throw new Error('Section belongs to another project');
+    const id = randomUUID();
+    const t = now();
+    db().tx(() => {
+      const next = db().get(
+        'SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM story_nodes WHERE project_id = ? AND parent_id IS ?',
+        [projectId, parentId]
+      ).n;
+      db().run(
+        'INSERT INTO story_nodes (id, project_id, parent_id, title, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [id, projectId, parentId, title.trim(), next, t, t]
+      );
+      touchProject(projectId);
+    });
+    return storyNode(id);
+  }
+
+  function updateStoryNode(id, { title, content }) {
+    const node = storyNode(id);
+    db().tx(() => {
+      db().run('UPDATE story_nodes SET title = ?, content = ?, updated_at = ? WHERE id = ?', [
+        title && title.trim() ? title.trim() : node.title,
+        content !== undefined ? String(content) : node.content,
+        now(),
+        id,
+      ]);
+      touchProject(node.project_id);
+    });
+  }
+
+  function deleteStoryNode(id) {
+    storyNode(id);
+    db().tx(() => db().run('DELETE FROM story_nodes WHERE id = ?', [id]));
+  }
+
+  function reorderStoryNodes(ids) {
+    db().tx(() => ids.forEach((id, i) => db().run('UPDATE story_nodes SET sort_order = ? WHERE id = ?', [i, id])));
+  }
+
+  function setStoryTerm(projectId, term, entryId) {
+    if (!term || !term.trim()) throw new Error('Nothing to tag');
+    db().tx(() =>
+      db().run('INSERT OR REPLACE INTO story_terms (project_id, term, entry_id) VALUES (?, ?, ?)', [projectId, term.trim(), entryId])
+    );
+  }
+
+  function removeStoryTerm(projectId, term) {
+    db().tx(() => db().run('DELETE FROM story_terms WHERE project_id = ? AND term = ?', [projectId, term]));
+  }
+
   return {
+    storyData, createStoryNode, updateStoryNode, deleteStoryNode, reorderStoryNodes, setStoryTerm, removeStoryTerm,
     listProjects, getProject, createProject, updateProject, deleteProject,
     listCategories, createCategory, updateCategory, deleteCategory,
     listEntries, getEntry, createEntry, updateEntry, deleteEntry, reorderEntries,

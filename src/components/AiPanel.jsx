@@ -1,52 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api, imgUrl } from '../api.js';
+import { api } from '../api.js';
 import { HELP } from '../help.js';
-import { Modal, useDialogs } from './Dialogs.jsx';
+import { useDialogs } from './Dialogs.jsx';
+import EntryPickerModal from './EntryPickerModal.jsx';
 import InfoTip from './InfoTip.jsx';
-
-function ContextPicker({ projectId, exclude, onClose, onAdd }) {
-  const [items, setItems] = useState(null);
-  const [filter, setFilter] = useState('');
-  const [picked, setPicked] = useState(new Set());
-  useEffect(() => {
-    api.listEntries({ projectId }).then(setItems).catch(() => setItems([]));
-  }, [projectId]);
-  const visible = (items || []).filter((e) => !exclude.includes(e.id) && (!filter || `${e.name} ${e.category_name}`.toLowerCase().includes(filter.toLowerCase())));
-  const toggle = (id) => {
-    const n = new Set(picked);
-    n.has(id) ? n.delete(id) : n.add(id);
-    setPicked(n);
-  };
-  return (
-    <Modal
-      title="Add to AI context"
-      wide
-      onClose={onClose}
-      footer={
-        <>
-          <span className="muted grow">The AI can only see and change what you add here.</span>
-          <button className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" disabled={!picked.size} onClick={() => onAdd([...picked])}>Add {picked.size || ''}</button>
-        </>
-      }
-    >
-      <input className="search" type="search" placeholder="Filter…" autoFocus value={filter} onChange={(e) => setFilter(e.target.value)} />
-      <div className="pick-list">
-        {visible.map((e) => (
-          <label key={e.id} className={`pick-item ${picked.has(e.id) ? 'selected' : ''}`}>
-            <input type="checkbox" checked={picked.has(e.id)} onChange={() => toggle(e.id)} />
-            <div className="pick-thumb">{e.cover_thumb || e.cover_file ? <img src={imgUrl(e.cover_thumb || e.cover_file)} alt="" /> : e.category_icon}</div>
-            <div className="min-w-0">
-              <div className="truncate"><strong>{e.name}</strong></div>
-              <div className="meta truncate">{e.category_icon} {e.category_name}</div>
-            </div>
-          </label>
-        ))}
-        {items && visible.length === 0 && <p className="muted">Nothing else to add.</p>}
-      </div>
-    </Modal>
-  );
-}
 
 function Proposal({ p, sel, setSel, disabled }) {
   const isOn = (i) => sel?.has(i);
@@ -290,11 +247,13 @@ export default function AiPanel({ projectId, openEntryId, onOpenEntry, onClose }
       </div>
 
       {picker && (
-        <ContextPicker
+        <EntryPickerModal
+          title="Add to AI context"
+          hint="The AI can only see and change what you add here."
           projectId={projectId}
           exclude={contextIds}
           onClose={() => setPicker(false)}
-          onAdd={(ids) => {
+          onPick={(ids) => {
             setPinned((p) => [...new Set([...p, ...ids])]);
             setPicker(false);
           }}

@@ -6,6 +6,7 @@ import AddGlobalModal from './AddGlobalModal.jsx';
 import CategoryBuilder from './CategoryBuilder.jsx';
 import ProjectCategoriesModal from './ProjectCategoriesModal.jsx';
 import InfoTip from './InfoTip.jsx';
+import StoryView from './StoryView.jsx';
 import { HELP } from '../help.js';
 
 export default function Workspace({ projectId, projects, onProjectsChanged, onLeave, onEntryChange, openRequest, dataVersion }) {
@@ -21,6 +22,8 @@ export default function Workspace({ projectId, projects, onProjectsChanged, onLe
   const [builder, setBuilder] = useState(null); // { category } | null
   const [showManage, setShowManage] = useState(false);
   const [tick, setTick] = useState(0);
+  const [section, setSection] = useState(isGlobal ? 'cards' : 'story');
+  const [storyNodeId, setStoryNodeId] = useState(null);
 
   useEffect(() => {
     onEntryChange?.(entryId);
@@ -166,6 +169,11 @@ export default function Workspace({ projectId, projects, onProjectsChanged, onLe
         onOpenEntry={setEntryId}
         onChanged={reload}
         version={tick}
+        onOpenStory={(id) => {
+          setStoryNodeId(id);
+          setSection('story');
+          setEntryId(null);
+        }}
       />
     );
   }
@@ -198,6 +206,24 @@ export default function Workspace({ projectId, projects, onProjectsChanged, onLe
         </div>
       </header>
 
+      {!isGlobal && (
+        <div className="section-switch">
+          <button className={section === 'story' ? 'active' : ''} onClick={() => setSection('story')}>📖 Story</button>
+          <button className={section === 'cards' ? 'active' : ''} onClick={() => setSection('cards')}>🗂 Story Cards</button>
+        </div>
+      )}
+
+      {section === 'story' ? (
+        <StoryView
+          projectId={projectId}
+          projectName={project?.name || ''}
+          nodeId={storyNodeId}
+          onSelectNode={setStoryNodeId}
+          onOpenEntry={setEntryId}
+          version={tick}
+        />
+      ) : (
+        <>
       <div className="tabs">
         <button className={`tab ${categoryId === null ? 'active' : ''}`} onClick={() => setCategoryId(null)}>
           ✦ All
@@ -280,6 +306,9 @@ export default function Workspace({ projectId, projects, onProjectsChanged, onLe
             </div>
           ))}
         </div>
+      )}
+
+        </>
       )}
 
       {showManage && (

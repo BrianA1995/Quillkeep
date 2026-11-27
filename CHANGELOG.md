@@ -9,6 +9,32 @@ Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 - Local vision AI that writes descriptions and tags for each image (fills the `ai_*` image fields already in the database).
 - AI image descriptions passed to the assistant as context.
 
+## [0.5.0] - 2026-11-27
+
+The story itself: a place to write, with names that tag themselves.
+
+### Added
+- **📖 Story** section in every project (projects now open on it; cards are under **🗂 Story Cards**).
+- Nested outline drop-downs, as deep as you like (story → act → chapter → scene): add inside, rename, move up/down,
+  delete, open/close. Every level has its own writing page. Autosaves as you type.
+- **Automatic name tagging**: card names, first and last names (titles like "Queen" or "Brother" are skipped) and the
+  *aliases* field are highlighted as you write.
+  - Click a tagged name to open its card.
+  - Select any other word or phrase and **Tag as…** a card once; it's remembered for the whole project.
+  - Create a new card straight from a selected name.
+  - A name that fits several cards gets a dotted underline until you choose.
+  - **Don't tag this word** for false matches; **Your tags** lists and undoes your choices.
+- "In this section" chips under the text, and **Appears in the story** on each card, linking back to the section.
+- Word counts, demo story text, and tests for sections and tagging.
+
+### Changed
+- The AI panel and story tagging share one card picker.
+- The AI assistant does not read the written story yet.
+
+### Known limits
+- A tagged word means the same card everywhere in the project.
+- After renaming a card, old text using the previous name is no longer tagged unless you add it as an alias.
+
 ## [0.4.0] - 2026-11-27
 
 AI assistant (optional, local) and a demo fantasy story.

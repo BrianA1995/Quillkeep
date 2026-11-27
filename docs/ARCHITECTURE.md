@@ -74,6 +74,14 @@ so moving the library only means copying the folder and updating `settings.json`
   outside the context or an unknown field. Nothing is written until the user applies it.
 - Providers live in `PROVIDERS` (currently Ollama). A non-local Ollama address would send context off the computer.
 
+## Story and name tagging
+
+- `story_nodes` is a tree (parent_id) of titled sections, each holding plain text.
+- Tags are not stored in the text. `src/mentions.mjs` works them out from card names, aliases and `story_terms`
+  (the writer's own tags; a null entry means "never tag"). The longest match wins; manual choices beat names.
+- `StoryView` is a textarea over a mirrored copy of the text that draws the highlights, so both must keep
+  identical typography.
+
 ## Plan for the AI stage
 1. Add an `ai/` module in the main process that runs the local vision model.
 2. Queue images where `ai_description IS NULL`, then write `ai_description`, `ai_tags`, `ai_model` and `ai_described_at`.

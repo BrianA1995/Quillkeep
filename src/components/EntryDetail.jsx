@@ -7,6 +7,7 @@ import LinkPickerModal from './LinkPickerModal.jsx';
 import ProfileSections from './ProfileSections.jsx';
 import InfoTip from './InfoTip.jsx';
 import { HELP } from '../help.js';
+import { buildTerms, findMentions } from '../mentions.mjs';
 
 const LINK_TITLES = {
   scenes: ['In this scene', 'Characters, locations and items that appear in this scene.'],
@@ -35,7 +36,7 @@ function LinkCard({ link, onOpen, onRole, onRemove }) {
   );
 }
 
-export default function EntryDetail({ entryId, projectId, categories, projects, onBack, onOpenEntry, onChanged, version }) {
+export default function EntryDetail({ entryId, projectId, categories, projects, onBack, onOpenEntry, onChanged, version, onOpenStory }) {
   const dialogs = useDialogs();
   const [entry, setEntry] = useState(null);
   const [showLinkPicker, setShowLinkPicker] = useState(false);
@@ -44,6 +45,18 @@ export default function EntryDetail({ entryId, projectId, categories, projects, 
   useEffect(() => {
     load();
   }, [load, version]);
+
+  // Story sections that name this card.
+  const [appearances, setAppearances] = useState([]);
+  useEffect(() => {
+    if (!projectId) return;
+    api.storyData(projectId)
+      .then(({ nodes, entries, terms }) => {
+        const matcher = buildTerms(entries, terms);
+        setAppearances(nodes.filter((n) => findMentions(n.content, matcher).some((m) => m.entryIds.length === 1 && m.entryIds[0] === entryId)));
+      })
+      .catch(() => setAppearances([]));
+  }, [projectId, entryId, version]);
 
   if (!entry) return <div className="page"><p className="muted">Loading…</p></div>;
 
@@ -246,6 +259,17 @@ export default function EntryDetail({ entryId, projectId, categories, projects, 
               <div className="link-list">
                 {entry.backlinks.map((l) => (
                   <LinkCard key={l.id} link={l} onOpen={() => onOpenEntry(l.entry_id)} />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {appearances.length > 0 && (
+            <div className="section-block">
+              <h3>Appears in the story <InfoTip text={HELP.appearsIn} /></h3>
+              <div className="row wrap">
+                {appearances.map((n) => (
+                  <button key={n.id} className="btn btn-small" onClick={() => onOpenStory(n.id)}>📖 {n.title}</button>
                 ))}
               </div>
             </div>

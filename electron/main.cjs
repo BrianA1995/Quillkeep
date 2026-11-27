@@ -232,6 +232,14 @@ function registerIpc() {
 
   handle('templates:get', () => store.templates());
 
+  handle('story:data', (projectId) => store.storyData(projectId));
+  handle('story:create', (data) => store.createStoryNode(data));
+  handle('story:update', (id, patch) => store.updateStoryNode(id, patch));
+  handle('story:delete', (id) => store.deleteStoryNode(id));
+  handle('story:reorder', (ids) => store.reorderStoryNodes(ids));
+  handle('story:setTerm', (projectId, term, entryId) => store.setStoryTerm(projectId, term, entryId));
+  handle('story:removeTerm', (projectId, term) => store.removeStoryTerm(projectId, term));
+
   // AI assistant: refuses to run while switched off
   const aiOn = () => {
     const s = settings.load();

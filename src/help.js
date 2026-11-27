@@ -46,5 +46,10 @@ export const HELP = {
   aiContext:
     'The AI can only read and edit these entries. The one you have open is added automatically. Add others (e.g. two characters to make them related) with “Add entries”. Pin 📌 an entry to keep it in context.',
   aiSwitch: 'Turns the AI assistant on or off. While it is off, nothing is sent to any AI.',
+  storyOutline:
+    'Your story as nested drop-downs: the story, then acts, chapters, scenes, or whatever you like, as deep as you want. Hover a line to add inside it, move it or delete it. Every level can hold writing.',
+  storyTags:
+    'Card names, first and last names and aliases are tagged as you type. For anything else (“the old man”), select it and choose “Tag as…” once. A dotted underline means more than one card fits.',
+  appearsIn: 'Story sections where this card is named. Click one to jump there.',
   preset: 'Starts the project with the categories that fit the genre. You can change them any time from the project’s Categories button.',
 };

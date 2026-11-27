@@ -15,6 +15,7 @@ const CHANNELS = [
   'sections:add', 'sections:rename', 'sections:remove',
   'groups:create', 'groups:update', 'groups:delete', 'groups:reorder',
   'entries:profile', 'entries:profileText',
+  'story:data', 'story:create', 'story:update', 'story:delete', 'story:reorder', 'story:setTerm', 'story:removeTerm',
   'ai:status', 'ai:ask', 'ai:apply',
   'links:add', 'links:update', 'links:remove', 'links:candidates',
 ];

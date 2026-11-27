@@ -9,11 +9,32 @@ const { createStore } = require('../electron/store.cjs');
 
 const [libraryPath, artDir] = process.argv.slice(-2);
 
+// Written story: nested sections with names the app tags by itself.
+function writeStory(s, projectId) {
+  if (s.storyData(projectId).nodes.length) return false;
+  const add = (parent, title, content = '') => {
+    const n = s.createStoryNode({ projectId, parentId: parent && parent.id, title });
+    if (content) s.updateStoryNode(n.id, { content });
+    return n;
+  };
+  const story = add(null, 'The Ember Crown', 'A scout with a stolen birthright, a mage who pays for fire with memories, and a queen who no longer remembers why she wanted the Crown.');
+  const act1 = add(story, 'Act 1: Smoke');
+  add(act1, 'Chapter 1: The Ash-Tithe', 'The Lower Market stank of sulfur and fresh bread when the Ashen Court came for the tithe.\n\nKael pulled his hood low and slid the stolen candles under his coat. “Run first, ask later,” he muttered. Then an inquisitor seized a child by the wrist, and the awnings burst into flame.\n\nAcross the market, a man in a clay mask looked straight into Cinder’s eyes and smiled.');
+  const act2 = add(story, 'Act 2: Green Fire');
+  add(act2, 'Chapter 6: Into the Whisperwood', 'The Whisperwood did not want him there. Kael could feel it in the murmur of the leaves, and in the two green lanterns following him through the fog. A gloomstalker.\n\nLyra Venn stepped out between the roots, closed her eyes, and burned a memory. “That cost me my mother’s face,” said Lyra. “You had better be worth it.”');
+  const act3 = add(story, 'Act 3: The Oath Wall');
+  add(act3, 'Chapter 11: The Monk’s Bargain', 'In the Cinder Peaks, Brother Tamsin held a candle to the stone and would not meet Kael’s gaze.\n\n“Your parents carved their oath here,” said Tamsin. “So did I. I swore you would never learn that Queen Morwenna wears what is yours.”');
+  const act4 = add(story, 'Act 4: Crown of Ash');
+  add(act4, 'Chapter 20: The Fall', 'Morwenna held out the Ember Crown above the glass floor of Emberhold. “It will give you back everything they took.”\n\n“It will take what’s left,” said Kael, and let it fall.');
+  return true;
+}
+
 async function main() {
   const lib = await Library.open(libraryPath);
   const s = createStore(() => lib);
-  if (s.listProjects().some((p) => p.name === 'The Ember Crown')) {
-    console.log('Demo story already exists. Nothing changed.');
+  const existing = s.listProjects().find((p) => p.name === 'The Ember Crown');
+  if (existing) {
+    console.log(writeStory(s, existing.id) ? 'Added the written story to the demo project.' : 'Demo story already exists. Nothing changed.');
     lib.close();
     return;
   }
@@ -358,6 +379,7 @@ async function main() {
     purpose: { function: 'Climax', changes: 'The Crown is broken; fire is free.', shot: 'Low angle', pacing: 'Frantic' },
   }, [[kael, 'POV'], [lyra, 'ally'], [morwenna, 'antagonist'], [crown, 'object of the climax'], [emberhold, 'Throne Hall']], [['scene4', 'The fall', 'The Crown falling into fire', 'Low angle, red light', 'Climax']]);
 
+  writeStory(s, P);
   lib.close();
   console.log('Demo story “The Ember Crown” created.');
 }

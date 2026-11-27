@@ -149,6 +149,29 @@ const MIGRATIONS = [
     PRIMARY KEY (project_id, category_id)
   );
   `,
+
+  // v4: the written story (nested sections) and the writer's own name tags
+  `
+  CREATE TABLE story_nodes (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    parent_id TEXT REFERENCES story_nodes(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL DEFAULT '',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_story_project ON story_nodes(project_id, parent_id, sort_order);
+
+  -- entry_id NULL means "never tag this word".
+  CREATE TABLE story_terms (
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    term TEXT NOT NULL COLLATE NOCASE,
+    entry_id TEXT REFERENCES entries(id) ON DELETE CASCADE,
+    PRIMARY KEY (project_id, term)
+  );
+  `,
 ];
 
 const { BUILTIN_CATEGORIES } = require('./templates.cjs');
