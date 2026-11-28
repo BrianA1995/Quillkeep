@@ -103,29 +103,21 @@ test('the walkthrough example project has cards, an outfit and a formatted story
   lib.close();
 });
 
-test('an outfit chosen in one section carries on until a later section changes it', async () => {
+test('outfits set on individual tags are saved with the text and exported per tag', async () => {
   const { lib, s, p, mk } = await setup();
-  const { wearingAt } = await import('../src/wearing.mjs');
-  const mira = mk('Mira');
-  const coat = s.createGroup(mira.id, 'Storm Oilskins');
-  const dress = s.createGroup(mira.id, 'Harbour Dress');
-  const story = s.createStoryNode({ projectId: p.id, title: 'Story' });
-  const ch1 = s.createStoryNode({ projectId: p.id, parentId: story.id, title: 'Ch 1' });
-  const ch2 = s.createStoryNode({ projectId: p.id, parentId: story.id, title: 'Ch 2' });
-  const ch3 = s.createStoryNode({ projectId: p.id, parentId: story.id, title: 'Ch 3' });
-  s.setWearing(ch1.id, mira.id, coat.id);
-  s.setWearing(ch3.id, mira.id, dress.id);
-  const at = (n) => wearingAt(s.storyData(p.id).nodes, s.storyData(p.id).wearing, n.id).get(mira.id);
-  assert.strictEqual(at(story), undefined);
-  assert.deepStrictEqual(at(ch1), { groupId: coat.id, fromId: ch1.id, here: true });
-  assert.deepStrictEqual(at(ch2), { groupId: coat.id, fromId: ch1.id, here: false });
-  assert.strictEqual(at(ch3).groupId, dress.id);
-  s.setWearing(ch2.id, mira.id, 'none');
-  assert.strictEqual(at(ch2).groupId, null);
-  s.setWearing(ch2.id, mira.id, 'inherit');
-  assert.strictEqual(at(ch2).groupId, coat.id);
-  assert.throws(() => s.setWearing(ch2.id, mira.id, s.createGroup(mk('Kael').id, 'Leathers').id), /another card/);
+  const john = mk('John');
+  const armor = s.createGroup(john.id, 'Scratched Armor');
+  const guard = s.createGroup(john.id, 'Royal Guard Outfit');
+  const node = s.createStoryNode({ projectId: p.id, title: 'Ch 1' });
+  const tag = (g, text) => `<span data-wear-card="${john.id}" data-wear-group="${g.id}">${text}</span>`;
+  s.updateStoryNode(node.id, { content: `<p>${tag(armor, 'John')} fought. Later ${tag(guard, '<strong>John</strong>')} bowed.</p>` });
+  const data = s.storyData(p.id);
+  assert.strictEqual(data.nodes[0].plain, 'John fought. Later John bowed.');
+  assert.strictEqual(data.entries[0].groupIcon, '🧥');
   const json = require('../electron/card-json.cjs').projectJson(s, p.id);
-  assert.deepStrictEqual(json.story[0].sections[0].wearingFromHere, [{ card: 'Mira', wears: 'Storm Oilskins' }]);
+  assert.deepStrictEqual(json.story[0].outfits, [
+    { text: 'John', card: 'John', wears: 'Scratched Armor' },
+    { text: 'John', card: 'John', wears: 'Royal Guard Outfit' },
+  ]);
   lib.close();
 });

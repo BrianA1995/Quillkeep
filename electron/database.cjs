@@ -210,6 +210,11 @@ const MIGRATIONS = [
     PRIMARY KEY (node_id, entry_id)
   );
   `,
+
+  // v9: outfits are now saved on each tag in the story text, not per section.
+  `
+  DROP TABLE story_wearing;
+  `,
 ];
 
 const { BUILTIN_CATEGORIES } = require('./templates.cjs');

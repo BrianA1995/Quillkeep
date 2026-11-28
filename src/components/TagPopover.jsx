@@ -3,13 +3,14 @@ import { imgUrl } from '../api.js';
 
 // The little window that opens when a tagged name in the story is clicked.
 // Besides opening the card or changing the tag, it sets what the character is
-// wearing (or which variant/area of a card is meant) from this section onwards,
-// so it never has to be written out or tagged again until it changes.
-//   wearing: Map entryId -> { groupId, fromId, here } (see storyText.wearingAt)
-export default function TagPopover({ mention, at, byId, wearing, sectionTitle, onOpen, onWear, onAlways, onChangeTag, onUntag, onClose }) {
+// wearing (or which variant/area of a card is meant) at this one tag, without
+// it having to be written out. Every tag has its own.
+//   worn: { card, group } set on this tag, or null
+export default function TagPopover({ mention, at, byId, worn, onOpen, onWear, onAlways, onChangeTag, onUntag, onClose }) {
   const ref = useRef(null);
   useEffect(() => {
-    const esc = (e) => e.key === 'Escape' && onClose();
+    // Esc closes it, and so does carrying on typing in the story.
+    const esc = (e) => (e.key === 'Escape' || !ref.current?.contains(document.activeElement)) && onClose();
     const outside = (e) => !ref.current?.contains(e.target) && onClose();
     document.addEventListener('keydown', esc);
     document.addEventListener('mousedown', outside);
@@ -33,7 +34,7 @@ export default function TagPopover({ mention, at, byId, wearing, sectionTitle, o
         const e = byId.get(id);
         if (!e) return null;
         const label = e.groupLabel || 'Outfit';
-        const now = wearing.get(id);
+        const current = worn?.card === id && e.groups.some((g) => g.id === worn.group) ? worn.group : null;
         const canWear = e.groups.length > 0 && !mention.groupId && mention.entryIds.length === 1;
         return (
           <div key={id} className="tag-pop-card">
@@ -48,23 +49,16 @@ export default function TagPopover({ mention, at, byId, wearing, sectionTitle, o
             {mention.entryIds.length > 1 && <button className="btn btn-small btn-primary" onClick={() => onAlways(id)}>Always this one</button>}
             {canWear && (
               <div className="tag-pop-wear">
-                <div className="meta">{label} from here on:</div>
+                <div className="meta">{label} at this spot:</div>
                 <div className="wear-chips">
                   {e.groups.map((g) => (
-                    <button key={g.id} className={`wear-chip ${now?.groupId === g.id ? 'active' : ''}`} onClick={() => onWear(id, g.id)}>
-                      {g.cover ? <img src={imgUrl(g.cover)} alt="" /> : <span>👗</span>} {g.name}
+                    <button key={g.id} className={`wear-chip ${current === g.id ? 'active' : ''}`} onClick={() => onWear(id, g.id)}>
+                      {g.cover ? <img src={imgUrl(g.cover)} alt="" /> : <span>{e.groupIcon}</span>} {g.name}
                     </button>
                   ))}
-                  <button className={`wear-chip ${now && now.groupId === null ? 'active' : ''}`} onClick={() => onWear(id, 'none')}>Nothing in particular</button>
+                  <button className={`wear-chip ${current ? '' : 'active'}`} onClick={() => onWear(id, null)}>Not set</button>
                 </div>
-                <div className="meta small-text">
-                  {!now && `Choose one and it carries on through the following sections until you change it.`}
-                  {now && now.here && `Set in this section; carries on until a later section changes it.`}
-                  {now && !now.here && `Carried on from “${sectionTitle(now.fromId)}”.`}
-                  {now?.here && (
-                    <button className="link-like" onClick={() => onWear(id, 'inherit')}> Undo here</button>
-                  )}
-                </div>
+                <div className="meta small-text">Only this tag changes. Other mentions keep their own.</div>
               </div>
             )}
           </div>

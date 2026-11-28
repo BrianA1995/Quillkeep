@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
-import { Extension } from '@tiptap/core';
+import { Extension, Mark } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
 import TextAlign from '@tiptap/extension-text-align';
@@ -10,20 +10,51 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { findMentions } from '../mentions.mjs';
 import { flatten, offsetAt, toHtml } from '../storyText.js';
 
+// What the character is wearing (or which variant/area is meant) at ONE tag. It
+// is saved on those words in the story text, so it moves with them, and two tags
+// in the same paragraph can differ.
+const Wear = Mark.create({
+  name: 'wear',
+  inclusive: false, // typing after the name doesn't extend it
+  addAttributes: () => ({
+    card: { default: null, parseHTML: (el) => el.getAttribute('data-wear-card'), renderHTML: (a) => ({ 'data-wear-card': a.card }) },
+    group: { default: null, parseHTML: (el) => el.getAttribute('data-wear-group'), renderHTML: (a) => ({ 'data-wear-group': a.group }) },
+  }),
+  parseHTML: () => [{ tag: 'span[data-wear-group]' }],
+  renderHTML: ({ HTMLAttributes }) => ['span', HTMLAttributes, 0],
+});
+
+// The document positions of a mention, and the outfit set on it (if any).
+function rangeOf(doc, mention) {
+  const { pos } = flatten(doc);
+  return [pos[mention.start], pos[mention.end - 1] + 1];
+}
+function wornOn(doc, from, to) {
+  let found = null;
+  doc.nodesBetween(from, to, (node) => {
+    found ||= node.marks.find((m) => m.type.name === 'wear')?.attrs || null;
+  });
+  return found;
+}
+
 // Draws the automatic name tags (characters, places, outfits…) over the text.
 const highlightKey = new PluginKey('nameTags');
 const NameTags = Extension.create({
   name: 'nameTags',
-  addOptions: () => ({ getTerms: () => [] }),
+  addOptions: () => ({ getTerms: () => [], getOutfitName: () => null }),
   addProseMirrorPlugins() {
-    const { getTerms } = this.options;
+    const { getTerms, getOutfitName } = this.options;
     const build = (doc) => {
       const { text, pos } = flatten(doc);
-      const decorations = findMentions(text, getTerms()).map((m) =>
-        Decoration.inline(pos[m.start], pos[m.end - 1] + 1, {
-          class: `name-tag ${m.entryIds.length > 1 ? 'unsure' : m.groupId ? 'outfit' : ''}`,
-        })
-      );
+      const decorations = findMentions(text, getTerms()).map((m) => {
+        const [from, to] = [pos[m.start], pos[m.end - 1] + 1];
+        const worn = wornOn(doc, from, to);
+        const wearing = worn && m.entryIds.includes(worn.card) ? getOutfitName(worn.card, worn.group) : null;
+        return Decoration.inline(from, to, {
+          class: `name-tag ${m.entryIds.length > 1 ? 'unsure' : m.groupId || wearing ? 'outfit' : ''}`,
+          ...(wearing ? { title: wearing } : {}),
+        });
+      });
       return DecorationSet.create(doc, decorations);
     };
     return [
@@ -99,18 +130,20 @@ function Toolbar({ editor }) {
       <span className="sep" />
       {b('↶', 'Undo (Ctrl+Z)', () => chain().undo().run(), false, !editor.can().undo())}
       {b('↷', 'Redo (Ctrl+Y)', () => chain().redo().run(), false, !editor.can().redo())}
-      {b('⌫', 'Clear formatting', () => chain().unsetAllMarks().clearNodes().run())}
+      {b('⌫', 'Clear formatting', () => chain().unsetBold().unsetItalic().unsetUnderline().unsetStrike().clearNodes().run())}
     </div>
   );
 }
 
 // Rich text editor for one story section. Reports changes as (html, plain) and
 // the selection as offsets into the plain text, which is what name tagging uses.
-export default function StoryEditor({ content, terms, onChange, onSelect, onClickText }) {
+export default function StoryEditor({ content, terms, onChange, onSelect, onClickTag, outfitName, apiRef }) {
   const termsRef = useRef(terms);
   termsRef.current = terms;
-  const report = useRef({ onChange, onSelect, onClickText });
-  report.current = { onChange, onSelect, onClickText };
+  const outfitRef = useRef(outfitName);
+  outfitRef.current = outfitName;
+  const report = useRef({ onChange, onSelect, onClickTag });
+  report.current = { onChange, onSelect, onClickTag };
 
   const editor = useEditor({
     extensions: [
@@ -119,15 +152,19 @@ export default function StoryEditor({ content, terms, onChange, onSelect, onClic
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       TabIndent,
       Placeholder.configure({ placeholder: 'Write your story here…' }),
-      NameTags.configure({ getTerms: () => termsRef.current }),
+      Wear,
+      NameTags.configure({ getTerms: () => termsRef.current, getOutfitName: (card, group) => outfitRef.current?.(card, group) }),
     ],
     content: toHtml(content),
     parseOptions: { preserveWhitespace: 'full' }, // keep tabs typed with the Tab key
     editorProps: {
       attributes: { class: 'story-text', spellcheck: 'true', 'aria-label': 'Story text' },
-      // A mouse click (not typing) on the text: where, for the tag window.
+      // A mouse click (not typing) on a tagged name opens the tag window.
       handleClick: (view, pos, event) => {
-        report.current.onClickText?.(offsetAt(flatten(view.state.doc).pos, pos), { x: event.clientX, y: event.clientY });
+        const flat = flatten(view.state.doc);
+        const at = offsetAt(flat.pos, pos);
+        const mention = findMentions(flat.text, termsRef.current).find((m) => at >= m.start && at <= m.end);
+        report.current.onClickTag?.(mention ? { mention, x: event.clientX, y: event.clientY } : null);
         return false;
       },
     },
@@ -143,6 +180,20 @@ export default function StoryEditor({ content, terms, onChange, onSelect, onClic
   useEffect(() => {
     if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(highlightKey, true));
   }, [editor, terms]);
+
+  // For the tag window: read or set the outfit on one tag (group null = none).
+  if (apiRef) {
+    apiRef.current = editor && {
+      wornAt: (mention) => wornOn(editor.state.doc, ...rangeOf(editor.state.doc, mention)),
+      wear: (mention, card, group) => {
+        const [from, to] = rangeOf(editor.state.doc, mention);
+        const type = editor.schema.marks.wear;
+        const tr = editor.state.tr.removeMark(from, to, type);
+        if (group) tr.addMark(from, to, type.create({ card, group }));
+        editor.view.dispatch(tr);
+      },
+    };
+  }
 
   if (!editor) return null;
   return (

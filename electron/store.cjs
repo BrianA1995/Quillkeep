@@ -1006,14 +1006,9 @@ function createStore(getLib) {
       aliases[d.entry_id] = displayValue(d.value).split(',').map((a) => a.trim()).filter(Boolean);
     }
     const entries = listEntries({ projectId });
-    const labels = {}; // category -> what its image groups are called (Outfit, Area…)
-    const groupLabel = (categoryId) => {
-      if (!(categoryId in labels)) {
-        const t = resolveTemplate(db().get('SELECT * FROM categories WHERE id = ?', [categoryId]));
-        labels[categoryId] = t.groups ? t.groups.singular : null;
-      }
-      return labels[categoryId];
-    };
+    const kinds = {}; // category -> what its image groups are (Outfit, Area…), with their icon
+    const groupKind = (categoryId) =>
+      (kinds[categoryId] ||= resolveTemplate(db().get('SELECT * FROM categories WHERE id = ?', [categoryId])).groups || {});
     // Outfits (and other image groups) with a cover picture each, for tagging.
     const groups = {};
     if (entries.length) {
@@ -1030,11 +1025,10 @@ function createStore(getLib) {
     return {
       nodes: db().all('SELECT * FROM story_nodes WHERE project_id = ? ORDER BY sort_order, created_at', [projectId]),
       terms: db().all('SELECT term, entry_id, group_id FROM story_terms WHERE project_id = ?', [projectId]),
-      wearing: db().all('SELECT w.node_id, w.entry_id, w.group_id FROM story_wearing w JOIN story_nodes n ON n.id = w.node_id WHERE n.project_id = ?', [projectId]),
       entries: entries.map((e) => ({
         id: e.id, name: e.name, kind: e.category_kind, icon: e.category_icon, summary: e.summary,
         cover: e.cover_thumb || e.cover_file, aliases: aliases[e.id] || [], groups: groups[e.id] || [],
-        groupLabel: groupLabel(e.category_id),
+        groupLabel: groupKind(e.category_id).singular || null, groupIcon: groupKind(e.category_id).icon || null,
       })),
     };
   }
@@ -1111,29 +1105,13 @@ function createStore(getLib) {
     );
   }
 
-  // From this section on, entryId wears groupId (an outfit, variant, area…).
-  // choice: a group id, 'none' (nothing in particular from here) or 'inherit'
-  // (no change here: whatever an earlier section set carries on).
-  function setWearing(nodeId, entryId, choice) {
-    requireRow('SELECT id FROM story_nodes WHERE id = ?', [nodeId], 'Story section');
-    requireRow('SELECT id FROM entries WHERE id = ?', [entryId], 'Entry');
-    if (choice !== 'inherit' && choice !== 'none') {
-      const g = db().get('SELECT entry_id FROM image_groups WHERE id = ?', [choice]);
-      if (!g || g.entry_id !== entryId) throw new Error('That outfit belongs to another card');
-    }
-    db().tx(() => {
-      if (choice === 'inherit') db().run('DELETE FROM story_wearing WHERE node_id = ? AND entry_id = ?', [nodeId, entryId]);
-      else db().run('INSERT OR REPLACE INTO story_wearing (node_id, entry_id, group_id) VALUES (?, ?, ?)', [nodeId, entryId, choice === 'none' ? null : choice]);
-    });
-  }
-
   function removeStoryTerm(projectId, term) {
     db().tx(() => db().run('DELETE FROM story_terms WHERE project_id = ? AND term = ?', [projectId, term]));
   }
 
   return {
     listSeries, createSeries, updateSeries, deleteSeries, reorderBooks, importFromBook,
-    storyData, createStoryNode, updateStoryNode, deleteStoryNode, reorderStoryNodes, setStoryTerm, removeStoryTerm, setWearing,
+    storyData, createStoryNode, updateStoryNode, deleteStoryNode, reorderStoryNodes, setStoryTerm, removeStoryTerm,
     listProjects, getProject, createProject, updateProject, deleteProject,
     listCategories, createCategory, updateCategory, deleteCategory,
     listEntries, getEntry, createEntry, updateEntry, deleteEntry, reorderEntries,

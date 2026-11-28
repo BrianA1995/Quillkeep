@@ -49,7 +49,7 @@ export const HELP = {
   storyOutline:
     'Your story as nested drop-downs: the story, then acts, chapters, scenes, or whatever you like, as deep as you want. Hover a line to add inside it, move it or delete it. Every level can hold writing.',
   storyTags:
-    'Card names, first and last names and aliases are tagged as you type. For anything else (“the old man”), select it and choose “Tag as…” once. A dotted underline means more than one card fits. Click a tagged name to open its card or choose what they are wearing (or which variant or area is meant) from that section on: it carries on through the following sections until you change it. Outfits named in the text (purple, dashed) are tagged next to their character too.',
+    'Card names, first and last names and aliases are tagged as you type. For anything else (“the old man”), select it and choose “Tag as…” once. A dotted underline means more than one card fits. Click a tagged name to open its card or choose what they are wearing (or which variant or area is meant) at that spot. Every tag has its own, so someone can change within a section. Outfits named in the text (purple, dashed) are tagged next to their character too.',
   appearsIn: 'Story sections where this card is named. Click one to jump there.',
   series:
     'Group books into a series (📚), like a trilogy. Add a book with ＋ on the series. In a book, “Bring from another book” carries characters, places and more over from earlier books.',

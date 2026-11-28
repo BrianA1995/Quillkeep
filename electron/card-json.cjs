@@ -111,15 +111,17 @@ function cardToAction(store, id, json) {
 // A whole project as one JSON document (cards and story outline), for AI tools.
 function projectJson(store, projectId) {
   const project = store.getProject(projectId);
-  const { nodes, wearing, entries } = store.storyData(projectId);
+  const { nodes, entries } = store.storyData(projectId);
   const kids = (id) => nodes.filter((n) => n.parent_id === id).sort((a, b) => a.sort_order - b.sort_order);
-  // outfit choices made in a section (they carry on until a later section changes them)
-  const wornFrom = (n) =>
-    wearing.filter((w) => w.node_id === n.id).map((w) => {
-      const e = entries.find((x) => x.id === w.entry_id);
-      return { card: e?.name, wears: e?.groups.find((g) => g.id === w.group_id)?.name || null };
-    });
-  const tree = (n) => ({ title: n.title, text: n.plain || '', ...(wornFrom(n).length ? { wearingFromHere: wornFrom(n) } : {}), sections: kids(n.id).map(tree) });
+  // outfits set on individual tags in a section's text, in the order they appear
+  const outfits = (n) =>
+    [...String(n.content || '').matchAll(/<span data-wear-card="([^"]*)" data-wear-group="([^"]*)">([\s\S]*?)<\/span>/g)]
+      .map(([, card, group, text]) => {
+        const e = entries.find((x) => x.id === card);
+        return { text: text.replace(/<[^>]+>/g, ''), card: e?.name, wears: e?.groups.find((g) => g.id === group)?.name };
+      })
+      .filter((o) => o.wears);
+  const tree = (n) => ({ title: n.title, text: n.plain || '', ...(outfits(n).length ? { outfits: outfits(n) } : {}), sections: kids(n.id).map(tree) });
   return {
     format: 'ai-story-telling/project@1',
     project: { name: project.name, description: project.description || '' },

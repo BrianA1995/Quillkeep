@@ -26,7 +26,7 @@ const TEMPLATES = {
     groups: {
       singular: 'Outfit',
       plural: 'Outfits',
-      icon: '👗',
+      icon: '🧥',
       descriptionLabel: 'Pieces, colors & materials',
       descriptionPlaceholder: 'e.g. Long navy greatcoat with brass buttons, grey scarf, worn leather boots',
       usageLabel: 'When / where they wear it',
