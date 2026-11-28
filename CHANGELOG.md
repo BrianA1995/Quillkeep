@@ -5,15 +5,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 
 ## [Unreleased]
 
+### Planned (next stage)
+- Network version package (sharing on the home network with a password).
+
+## [0.8.2] - 2026-11-28
+
 ### Added
 - A start-up screen that appears while the program unpacks and loads.
 - A story book app icon.
 
 ### Changed
 - GitHub page: larger download button, Windows-only notice and a roadmap.
-
-### Planned (next stage)
-- Network version package (sharing on the home network with a password).
 
 ## [0.8.1] - 2026-11-28
 

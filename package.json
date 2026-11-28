@@ -1,7 +1,7 @@
 {
   "name": "ai-story-telling",
   "productName": "Quillkeep",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "A Windows desktop app for building story worlds: projects, characters, locations, scenes and multi-view image galleries, with a shared global library.",
   "main": "electron/main.cjs",
   "private": true,
