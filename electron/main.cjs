@@ -490,6 +490,7 @@ function buildMenu() {
 // The same picture the .exe shows while unpacking, kept up until the app is ready.
 function showSplash() {
   const splash = new BrowserWindow({ width: 480, height: 280, frame: false, resizable: false, center: true, show: true, backgroundColor: '#efe4cc', title: 'Quillkeep' });
+  splash.on('page-title-updated', (e) => e.preventDefault()); // keep the app's name, not the file's
   splash.loadFile(path.join(__dirname, '..', 'build', 'splash.bmp'));
   return () => !splash.isDestroyed() && splash.destroy();
 }
