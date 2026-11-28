@@ -3,10 +3,10 @@
 <h2 align="center">⬇ Download Quillkeep for Windows ⬇</h2>
 
 <p align="center">
-  <a href="https://github.com/BrianA1995/Quillkeep/releases/download/v0.8.1/Quillkeep-Windows.zip"><img src="https://img.shields.io/badge/%E2%AC%87%20DOWNLOAD%20HERE-Windows-2ea44f?style=for-the-badge&logo=windows&logoColor=white&labelColor=1f7a37" alt="DOWNLOAD HERE" height="70"></a>
+  <a href="https://github.com/BrianA1995/Quillkeep/releases/download/v0.8.2/Quillkeep-Windows.zip"><img src="https://img.shields.io/badge/%E2%AC%87%20DOWNLOAD%20HERE-Windows-2ea44f?style=for-the-badge&logo=windows&logoColor=white&labelColor=1f7a37" alt="DOWNLOAD HERE" height="70"></a>
 </p>
 
-<p align="center"><strong>Windows 10 and 11 only</strong> · version 0.8.1 pre-release · PDF user guide included</p>
+<p align="center"><strong>Windows 10 and 11 only</strong> · version 0.8.2 pre-release · PDF user guide included</p>
 
 Download the zip, extract it, and double-click **Quillkeep.exe**. Nothing to install. The PDF user guide is inside.
 
@@ -21,10 +21,11 @@ keep backups of your writing (**File → Back Up Library…**).
 
 ## Roadmap
 
-**Available now (0.8.1 pre-release, Windows, single person)**
+**Available now (0.8.2 pre-release, Windows, single person)**
 - [x] Story cards with profiles, pictures, outfits and variants
 - [x] Story writing with formatting, automatic name tags and an outfit per tag
 - [x] Word export, first-run walkthrough and PDF user guide
+- [x] Start-up screen and story book app icon
 - [x] Optional AI assistant, including filling in cards from pictures
 
 **Next: getting to 1.0**
