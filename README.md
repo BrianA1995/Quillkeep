@@ -1,5 +1,9 @@
 # AI Story Telling
 
+[![Download for Windows](https://img.shields.io/badge/Download-Windows%20app%20%2B%20PDF%20guide-8a2f22?style=for-the-badge&logo=windows)](https://github.com/BrianA1995/AI-Story-Telling/releases/latest/download/AI-Story-Telling-Windows.zip)
+
+Download the zip, extract it, and double-click **AI Story Telling.exe**. Nothing to install. The PDF user guide is inside.
+
 A Windows desktop app for building stories visually. Organize **projects** into characters, worlds, items,
 scenes and your own categories. Give every entry **multiple images** (front, side, close-up, outfits, day/night…)
 so the story can be shown from every angle. Anything can be made **global** so you can reuse it in every project.
