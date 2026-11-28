@@ -1,8 +1,8 @@
-# AI Story Telling
+# Quillkeep
 
-[![Download for Windows](https://img.shields.io/badge/Download-Windows%20app%20%2B%20PDF%20guide-8a2f22?style=for-the-badge&logo=windows)](https://github.com/BrianA1995/AI-Story-Telling/releases/latest/download/AI-Story-Telling-Windows.zip)
+[![Download for Windows](https://img.shields.io/badge/Download-Windows%20app%20%2B%20PDF%20guide-8a2f22?style=for-the-badge&logo=windows)](https://github.com/BrianA1995/Quillkeep/releases/latest/download/Quillkeep-Windows.zip)
 
-Download the zip, extract it, and double-click **AI Story Telling.exe**. Nothing to install. The PDF user guide is inside.
+Download the zip, extract it, and double-click **Quillkeep.exe**. Nothing to install. The PDF user guide is inside.
 
 A Windows desktop app for building stories visually. Organize **projects** into characters, worlds, items,
 scenes and your own categories. Give every entry **multiple images** (front, side, close-up, outfits, day/night…)
@@ -68,15 +68,15 @@ Close the app, then run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\make-demo-art.ps1 -Out demo-art
-npm run demo -- "$env:USERPROFILE\Documents\AI Story Telling Library" "$PWD\demo-art"
+npm run demo -- "$env:USERPROFILE\Documents\Quillkeep Library" "$PWD\demo-art"
 ```
 
 ## Where is my data?
 
-By default: `Documents\AI Story Telling Library`. Change it in **Preferences → Change Library Location…**.
+By default: `Documents\Quillkeep Library`. Change it in **Preferences → Change Library Location…**.
 
 ```
-AI Story Telling Library\
+Quillkeep Library\
   library.db     all projects, entries, captions, links (SQLite)
   images\        your original images (stored once, named by content hash)
   thumbs\        generated thumbnails

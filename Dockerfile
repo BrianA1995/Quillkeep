@@ -1,4 +1,4 @@
-# AI Story Telling web server.
+# Quillkeep web server.
 #   docker compose up -d     (see docker-compose.yml and docs/SERVER.md)
 
 FROM node:22-bookworm-slim AS build

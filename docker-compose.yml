@@ -1,4 +1,4 @@
-# AI Story Telling on your own server. Put the password in a file named .env
+# Quillkeep on your own server. Put the password in a file named .env
 # next to this one:   STORY_PASSWORD=choose-a-long-password
 services:
   story:

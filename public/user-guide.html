@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI Story Telling: User Guide</title>
+<title>Quillkeep: User Guide</title>
 <style>
   :root { --bg: #efe4cf; --paper: #f8f0df; --text: #2f2117; --muted: #6f5b48; --accent: #8a2f22; --rule: #d6c2a0; --code: #eadcc2; }
   @media screen and (prefers-color-scheme: dark) {
@@ -50,7 +50,7 @@
 <body>
 <div class="page">
 <div class="cover">
-  <h1>AI Story Telling</h1>
+  <h1>Quillkeep</h1>
   <p>User Guide</p>
   <p>Plan, write and export your stories, with an optional AI helper</p>
 </div>
@@ -82,7 +82,7 @@
 <section id="start">
   <h2>1. Getting started</h2>
   <ol class="steps">
-    <li>Double-click <strong>AI Story Telling.exe</strong>. Nothing needs installing; you can keep the file anywhere, even on a USB stick. The first start takes a few seconds.</li>
+    <li>Double-click <strong>Quillkeep.exe</strong>. Nothing needs installing; you can keep the file anywhere, even on a USB stick. The first start takes a few seconds.</li>
     <li>If Windows shows <em>“Windows protected your PC”</em>, click <strong>More info</strong> and then <strong>Run anyway</strong>. This appears because the app isn’t from a big publisher. It only happens once.</li>
     <li>The <strong>walkthrough</strong> starts by itself the first time and shows you every part of the app (see the next section).</li>
     <li>Click <strong>＋ New Project</strong> to begin your own story.</li>
@@ -245,7 +245,7 @@
   <p>Ollama runs AI models on your own computer: free, private and offline once a model is downloaded. A computer with 16 GB of memory (and ideally a graphics card) works best.</p>
   <ol class="steps">
     <li>Download Ollama from <a href="https://ollama.com/download">ollama.com/download</a> and install it. It runs quietly in the background (a llama icon by the clock).</li>
-    <li>In AI Story Telling, open <strong>Help → Set Up the AI…</strong> and choose <strong>💻 On this computer (free)</strong>.</li>
+    <li>In Quillkeep, open <strong>Help → Set Up the AI…</strong> and choose <strong>💻 On this computer (free)</strong>.</li>
     <li>Click <strong>↻ Check connection</strong>. It should say <em>● connected</em>.</li>
     <li>Under <strong>Local models</strong>, pick a model and click <strong>⬇ Download</strong>. A progress bar shows how it’s going. You can close Preferences and keep writing while it downloads. Good choices:
       <ul>
@@ -269,7 +269,7 @@
   <ol class="steps">
     <li>Go to <a href="https://console.anthropic.com/settings/keys">console.anthropic.com</a> and sign up or sign in.</li>
     <li>Under <strong>Billing</strong>, add a payment method or some credit.</li>
-    <li>Under <strong>API Keys</strong>, click <strong>Create Key</strong>, name it “AI Story Telling” and copy the key (it starts with <code>sk-ant-</code>). It is only shown once.</li>
+    <li>Under <strong>API Keys</strong>, click <strong>Create Key</strong>, name it “Quillkeep” and copy the key (it starts with <code>sk-ant-</code>). It is only shown once.</li>
   </ol>
   <h3>OpenAI (ChatGPT models)</h3>
   <ol class="steps">
@@ -282,7 +282,7 @@
     <li>Go to <a href="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a> and sign in with a Google account.</li>
     <li>Click <strong>Create API key</strong> and copy it.</li>
   </ol>
-  <h3>Then, in AI Story Telling</h3>
+  <h3>Then, in Quillkeep</h3>
   <ol class="steps">
     <li>Open <strong>Help → Set Up the AI…</strong> and choose <strong>☁ Online (API key)</strong>.</li>
     <li>Choose the <strong>Service</strong>, paste the key into <strong>API key</strong> and click <strong>Save key</strong>. From then on it only shows as <em>Saved ••••1234</em>.</li>
@@ -309,7 +309,7 @@
 
 <section id="data">
   <h2>16. Backups and moving computers</h2>
-  <p>Your library is a normal folder, by default <code>Documents\AI Story Telling Library</code>. It holds <code>library.db</code> (all your writing and cards), your <code>images</code>, and <code>backups</code>.</p>
+  <p>Your library is a normal folder, by default <code>Documents\Quillkeep Library</code>. It holds <code>library.db</code> (all your writing and cards), your <code>images</code>, and <code>backups</code>.</p>
   <ul>
     <li><strong>Automatic backups:</strong> a copy of the database is made every time the app starts (the last 10 are kept).</li>
     <li><strong>Back up now:</strong> Preferences → General → <strong>💾 Back Up Now…</strong> saves a full copy wherever you choose, such as a USB stick or OneDrive.</li>
@@ -317,7 +317,7 @@
   </ul>
   <h3>Moving to another computer</h3>
   <ol class="steps">
-    <li>Close the app and copy <strong>AI Story Telling.exe</strong> and your <strong>AI Story Telling Library</strong> folder to the new computer (a USB stick works).</li>
+    <li>Close the app and copy <strong>Quillkeep.exe</strong> and your <strong>Quillkeep Library</strong> folder to the new computer (a USB stick works).</li>
     <li>Put the library folder in the new computer’s <strong>Documents</strong> folder, then double-click the app. It finds the library by itself.</li>
     <li>If you put the library somewhere else, choose <strong>Preferences → General → Change Location…</strong> and select it.</li>
     <li>API keys are tied to the old computer’s Windows account, so enter them again under Help → Set Up the AI…</li>
@@ -341,7 +341,7 @@
 
 <section id="help">
   <h2>18. Troubleshooting</h2>
-  <h3>“This library is already open in another AI Story Telling window”</h3>
+  <h3>“This library is already open in another Quillkeep window”</h3>
   <p>Only one copy of the app can use a library at a time. Close the other window (check the taskbar), then try again. If the app crashed, just start it again.</p>
   <h3>The AI says “not connected”</h3>
   <p>For Ollama, make sure it is running (llama icon by the clock) and that you downloaded a model. For online services, check the key under Help → Set Up the AI… and that your account has credit.</p>

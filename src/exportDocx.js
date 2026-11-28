@@ -96,7 +96,7 @@ export function buildDocument({ nodes, rootIds, options }) {
   for (const id of rootIds) walk(nodes.find((n) => n.id === id), 0);
 
   return new Document({
-    creator: 'AI Story Telling',
+    creator: 'Quillkeep',
     title: options.title,
     styles: {
       default: {

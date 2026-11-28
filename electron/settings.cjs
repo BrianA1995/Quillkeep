@@ -6,7 +6,9 @@ const { app, safeStorage } = require('electron');
 const { createSettings, publicSettings } = require('./settings-core.cjs');
 
 function defaultLibraryPath() {
-  return path.join(app.getPath('documents'), 'AI Story Telling Library');
+  // a library made before the rename is still the one to open
+  const old = path.join(app.getPath('documents'), 'AI Story Telling Library');
+  return require('fs').existsSync(old) ? old : path.join(app.getPath('documents'), 'Quillkeep Library');
 }
 
 const secret = {

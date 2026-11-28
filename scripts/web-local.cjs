@@ -1,4 +1,4 @@
-// Run AI Story Telling as a web app on this computer only, using the same
+// Run Quillkeep as a web app on this computer only, using the same
 // library as the desktop app, then open it in the browser. No password: nothing
 // outside this computer can reach it.
 //   npm run web            (PORT=5180 by default)
@@ -8,8 +8,10 @@ const path = require('path');
 const { execFile } = require('child_process');
 const { startServer } = require('../server/server.cjs');
 
-const appDir = path.join(process.env.APPDATA || path.join(os.homedir(), '.config'), 'AI Story Telling');
-let libraryDir = path.join(os.homedir(), 'Documents', 'AI Story Telling Library');
+const base = process.env.APPDATA || path.join(os.homedir(), '.config');
+const either = (dir, name, old) => (fs.existsSync(path.join(dir, old)) ? path.join(dir, old) : path.join(dir, name));
+const appDir = either(base, 'Quillkeep', 'AI Story Telling');
+let libraryDir = either(path.join(os.homedir(), 'Documents'), 'Quillkeep Library', 'AI Story Telling Library');
 try {
   libraryDir = JSON.parse(fs.readFileSync(path.join(appDir, 'settings.json'), 'utf8')).libraryPath || libraryDir;
 } catch {

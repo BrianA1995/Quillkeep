@@ -1,12 +1,18 @@
 # Changelog
 
-A record of every change to AI Story Telling. Newest first.
+A record of every change to Quillkeep (formerly AI Story Telling). Newest first.
 Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
 ### Planned (next stage)
 - Network version package (sharing on the home network with a password).
+
+## [0.8.1] - 2026-11-28
+
+### Changed
+- The app is now called **Quillkeep**. A library and settings made under the old name
+  (`Documents\AI Story Telling Library`) are still found and used.
 
 ## [0.8.0] - 2026-11-28
 

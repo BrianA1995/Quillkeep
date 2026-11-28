@@ -68,6 +68,6 @@ export const HELP = {
   sharing:
     'Network version only. While sharing, anyone on your home network who knows the password can open your stories in a web browser (http://<this computer>:8080). Nothing is reachable from the internet. Sharing stops when you close the app.',
   server:
-    'Run AI Story Telling on your own server (for example on Proxmox) to use it from any browser. The desktop app can connect to the same server, so everything stays in one library.',
+    'Run Quillkeep on your own server (for example on Proxmox) to use it from any browser. The desktop app can connect to the same server, so everything stays in one library.',
   preset: 'Starts the project with the categories that fit the genre. You can change them any time from the project’s Categories button.',
 };

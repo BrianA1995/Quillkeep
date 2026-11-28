@@ -73,7 +73,7 @@ class Library {
     const file = path.join(this.root, 'library.lock');
     const other = Number.parseInt(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '', 10);
     if (other && other !== process.pid && processAlive(other)) {
-      throw new Error('This library is already open in another AI Story Telling window or web server. Close that first.');
+      throw new Error('This library is already open in another Quillkeep window or web server. Close that first.');
     }
     fs.writeFileSync(file, String(process.pid));
     this.lockFile = file;

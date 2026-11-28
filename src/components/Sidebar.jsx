@@ -43,7 +43,7 @@ export default function Sidebar({
     <aside className="sidebar">
       <div className="brand">
         <span className="brand-mark">✦</span>
-        <span>AI Story Telling</span>
+        <span>Quillkeep</span>
       </div>
       <nav className="nav">
         <button className={`nav-item ${current === 'home' ? 'active' : ''}`} onClick={onHome}>

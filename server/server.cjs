@@ -260,7 +260,7 @@ async function startServer({ dataDir, libraryDir = null, password, port = 8080, 
     throw err;
   }
   const shownHost = LOOPBACK.includes(host) ? 'localhost' : host;
-  if (!quiet) console.log(`AI Story Telling ${version} on http://${shownHost}:${server.address().port} (library: ${currentLib().root}${sharp ? '' : ', no thumbnails'})`);
+  if (!quiet) console.log(`Quillkeep ${version} on http://${shownHost}:${server.address().port} (library: ${currentLib().root}${sharp ? '' : ', no thumbnails'})`);
 
   const close = () =>
     new Promise((resolve) => {

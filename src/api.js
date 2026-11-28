@@ -12,7 +12,7 @@ async function post(url, body, contentType = 'application/json') {
   try {
     res = await fetch(url, { method: 'POST', headers: { 'Content-Type': contentType, 'X-Story': '1' }, body });
   } catch {
-    throw new Error('Can’t reach AI Story Telling. If you started it with "npm run web", check that window is still running.');
+    throw new Error('Can’t reach Quillkeep. If you started it with "npm run web", check that window is still running.');
   }
   const data = await res.json().catch(() => ({ ok: false, error: `Server error ${res.status}` }));
   if (res.status === 401 && data.auth) emit('auth:required');

@@ -28,7 +28,7 @@ app.whenReady().then(async () => {
       margins: { top: 0.6, bottom: 0.6, left: 0.7, right: 0.7 },
       displayHeaderFooter: true,
       headerTemplate: '<span></span>',
-      footerTemplate: '<div style="width:100%;font:9px Georgia,serif;color:#8a7a68;text-align:center">AI Story Telling · User Guide · <span class="pageNumber"></span></div>',
+      footerTemplate: '<div style="width:100%;font:9px Georgia,serif;color:#8a7a68;text-align:center">Quillkeep · User Guide · <span class="pageNumber"></span></div>',
     });
     fs.writeFileSync(path.join(root, 'public', 'user-guide.pdf'), pdf);
     console.log(`User Guide PDF: ${(pdf.length / 1024).toFixed(0)} KB`);

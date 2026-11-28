@@ -18,13 +18,17 @@ const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 const EDITION = process.env.STORY_EDITION || require('../package.json').edition || 'full'; // STORY_EDITION: preview an edition in development
 const NETWORK = EDITION !== 'personal';
 const notInThisVersion = () => {
-  throw new Error('Sharing is only in “AI Story Telling Network”.');
+  throw new Error('Sharing is only in “Quillkeep Network”.');
 };
 
 // Both programs use the same settings and library, so you can switch between them.
 // Testing hooks: run with an isolated profile and/or save a screenshot then quit.
 if (process.env.STORY_USER_DATA) app.setPath('userData', process.env.STORY_USER_DATA);
-else app.setPath('userData', path.join(app.getPath('appData'), 'AI Story Telling'));
+else {
+  // installs from before the rename keep their folder (settings, saved API keys)
+  const old = path.join(app.getPath('appData'), 'AI Story Telling');
+  app.setPath('userData', require('fs').existsSync(old) ? old : path.join(app.getPath('appData'), 'Quillkeep'));
+}
 const SMOKE_SCREENSHOT = process.env.STORY_SMOKE_SCREENSHOT;
 
 let mainWindow = null;
@@ -159,7 +163,7 @@ async function backupLibrary() {
   if (pick.canceled) return { done: false };
   library.db.save();
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-  const dest = path.join(pick.filePaths[0], `AI Story Telling Backup ${stamp}`);
+  const dest = path.join(pick.filePaths[0], `Quillkeep Backup ${stamp}`);
   if (isInside(dest, library.root)) throw new Error('Choose a folder outside the library itself.');
   copyLibrary(library.root, dest);
   shell.showItemInFolder(path.join(dest, 'library.db'));
@@ -321,7 +325,7 @@ let guideWindow = null;
 async function openGuide() {
   const pdf = path.join(__dirname, '..', 'dist', 'user-guide.pdf');
   if (fs.existsSync(pdf)) {
-    const copy = path.join(app.getPath('userData'), 'AI Story Telling - User Guide.pdf');
+    const copy = path.join(app.getPath('userData'), 'Quillkeep - User Guide.pdf');
     try {
       fs.copyFileSync(pdf, copy);
       const err = await shell.openPath(copy);
@@ -335,7 +339,7 @@ async function openGuide() {
 
 function openGuideWindow() {
   if (guideWindow && !guideWindow.isDestroyed()) return guideWindow.focus();
-  guideWindow = new BrowserWindow({ width: 980, height: 820, title: 'AI Story Telling: User Guide', autoHideMenuBar: true });
+  guideWindow = new BrowserWindow({ width: 980, height: 820, title: 'Quillkeep: User Guide', autoHideMenuBar: true });
   guideWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/.test(url)) shell.openExternal(url);
     return { action: 'deny' };
@@ -362,7 +366,7 @@ async function connectToServer(raw) {
     const body = await res.json();
     if (!body || body.app !== 'ai-story-telling') throw new Error();
   } catch {
-    throw new Error(`No AI Story Telling server answered at ${base}.`);
+    throw new Error(`No Quillkeep server answered at ${base}.`);
   }
   settings.save({ serverUrl: base });
   reopenWindow();
@@ -468,11 +472,11 @@ function buildMenu() {
         { label: 'Set Up the AI…', enabled: !remote, click: () => notify('menu:aiSetup') },
         { type: 'separator' },
         {
-          label: 'About AI Story Telling',
+          label: 'About Quillkeep',
           click: () =>
             dialog.showMessageBox(mainWindow, {
               title: 'About',
-              message: `AI Story Telling ${app.getVersion()}`,
+              message: `Quillkeep ${app.getVersion()}`,
               detail: remote ? `Server: ${remote}` : `Library: ${library ? library.root : 'none'}`,
             }),
         },
@@ -496,7 +500,7 @@ function createWindow() {
     minHeight: 650,
     show: false,
     backgroundColor: settings.load().theme === 'dark' ? '#16161c' : '#efe4cc',
-    title: 'AI Story Telling',
+    title: 'Quillkeep',
     webPreferences: {
       // the server's pages get no access to this computer
       preload: remote ? undefined : path.join(__dirname, 'preload.cjs'),

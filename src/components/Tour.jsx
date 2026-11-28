@@ -11,7 +11,7 @@ const STEPS = [
   {
     go: 'home',
     icon: '📖',
-    title: 'Welcome to AI Story Telling',
+    title: 'Welcome to Quillkeep',
     text: 'Plan and write your stories: characters, places, items and the story itself, all linked together. This walkthrough shows you every part. Leave it any time with Skip.',
   },
   {

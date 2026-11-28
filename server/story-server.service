@@ -2,7 +2,7 @@
 #   sudo cp server/story-server.service /etc/systemd/system/
 #   sudo systemctl enable --now story-server
 [Unit]
-Description=AI Story Telling web server
+Description=Quillkeep web server
 After=network-online.target
 Wants=network-online.target
 

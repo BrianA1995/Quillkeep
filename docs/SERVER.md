@@ -1,10 +1,10 @@
-# Running AI Story Telling on your own server (Proxmox)
+# Running Quillkeep on your own server (Proxmox)
 
 The server is the same app in a web browser. Your library (stories, cards, images) lives on the
 server, and you can open it from any browser on your network, or from the Windows app
 (**File → Connect to Server…**).
 
-There are three ways to use AI Story Telling:
+There are three ways to use Quillkeep:
 
 | Mode | How | Library is on | Password |
 |---|---|---|---|
@@ -28,7 +28,7 @@ Only one program can have a library open at a time, so close the Windows app bef
 
 ```bash
 apt update && apt install -y docker.io docker-compose git
-git clone https://github.com/BrianA1995/AI-Story-Telling.git /opt/ai-story-telling
+git clone https://github.com/BrianA1995/Quillkeep.git /opt/ai-story-telling
 cd /opt/ai-story-telling
 echo "STORY_PASSWORD=choose-a-long-password" > .env
 chmod 600 .env
@@ -48,7 +48,7 @@ cd /opt/ai-story-telling && git pull && docker-compose up -d --build
 ```bash
 apt update && apt install -y curl git
 curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && apt install -y nodejs
-git clone https://github.com/BrianA1995/AI-Story-Telling.git /opt/ai-story-telling
+git clone https://github.com/BrianA1995/Quillkeep.git /opt/ai-story-telling
 cd /opt/ai-story-telling
 npm ci && npx vite build && npm prune --omit=dev && npm install --no-save sharp
 useradd --system --home /var/lib/ai-story-telling story
@@ -62,7 +62,7 @@ Logs: `journalctl -u story-server -f`.
 
 ## 3. Move your existing library to the server
 
-Your stories so far are in `Documents\AI Story Telling Library` on Windows.
+Your stories so far are in `Documents\Quillkeep Library` on Windows.
 
 1. Close the Windows app.
 2. Stop the server (`docker-compose stop`, or `systemctl stop story-server`).
@@ -70,7 +70,7 @@ Your stories so far are in `Documents\AI Story Telling Library` on Windows.
    `/opt/ai-story-telling/data/library/` (Docker) or `/var/lib/ai-story-telling/library/` (systemd),
    for example with WinSCP, or from PowerShell:
    ```powershell
-   scp -r "$env:USERPROFILE\Documents\AI Story Telling Library\*" root@192.168.1.50:/opt/ai-story-telling/data/library/
+   scp -r "$env:USERPROFILE\Documents\Quillkeep Library\*" root@192.168.1.50:/opt/ai-story-telling/data/library/
    ```
 4. Docker only: `chown -R 1000:1000 /opt/ai-story-telling/data` (the container runs as user 1000).
 5. Start the server again.

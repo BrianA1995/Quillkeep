@@ -22,7 +22,7 @@ export default function LoginView({ onSignedIn }) {
   return (
     <div className="login-page">
       <form className="login-card" onSubmit={submit}>
-        <div className="brand"><span className="brand-mark">✦</span> AI Story Telling</div>
+        <div className="brand"><span className="brand-mark">✦</span> Quillkeep</div>
         <label className="field">
           <span>Password</span>
           <input type="password" autoFocus autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />

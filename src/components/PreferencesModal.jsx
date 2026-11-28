@@ -205,7 +205,7 @@ export default function PreferencesModal({ info, onClose, onSettings, onConnectS
         {tab === 'ai' && <AiSettings settings={settings} onSettings={onSettings} onOpenGuide={onOpenGuide} />}
 
         <p className="meta">
-          AI Story Telling v{info.version}
+          Quillkeep v{info.version}
           {info.edition === 'personal' ? ' · single-person version' : info.edition === 'network' ? ' · network version' : ''}
         </p>
       </div>

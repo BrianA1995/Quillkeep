@@ -29,7 +29,7 @@ export default function HelpMenu({ onTour, onGuide, onAiSetup, version }) {
           <button role="menuitem" onClick={pick(onTour)}>🧭 Run the walkthrough again</button>
           <button role="menuitem" onClick={pick(onGuide)}>📘 User Guide (PDF)</button>
           <button role="menuitem" onClick={pick(onAiSetup)}>✨ Set up the AI</button>
-          {version && <div className="meta help-version">AI Story Telling v{version}</div>}
+          {version && <div className="meta help-version">Quillkeep v{version}</div>}
         </div>
       )}
     </div>
