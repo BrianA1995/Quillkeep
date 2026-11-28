@@ -1,6 +1,6 @@
 # Quillkeep
 
-[![Download for Windows](https://img.shields.io/badge/Download-Windows%20app%20%2B%20PDF%20guide-8a2f22?style=for-the-badge&logo=windows)](https://github.com/BrianA1995/Quillkeep/releases/latest/download/Quillkeep-Windows.zip)
+[![Download for Windows](https://img.shields.io/badge/Download%200.8.1%20pre--release-Windows%20app%20%2B%20PDF%20guide-8a2f22?style=for-the-badge&logo=windows)](https://github.com/BrianA1995/Quillkeep/releases/download/v0.8.1/Quillkeep-Windows.zip)
 
 Download the zip, extract it, and double-click **Quillkeep.exe**. Nothing to install. The PDF user guide is inside.
 
