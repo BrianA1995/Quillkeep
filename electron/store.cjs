@@ -190,8 +190,18 @@ function createStore(getLib) {
           if (from === l.from_entry_id && to === l.to_entry_id) continue; // shared cards already share the link
           db().run('INSERT INTO entry_links (id, from_entry_id, to_entry_id, role, created_at) VALUES (?, ?, ?, ?, ?)', [randomUUID(), from, to, l.role, now()]);
         }
-        for (const t of db().all(`SELECT term, entry_id FROM story_terms WHERE project_id = ? AND entry_id IN (${marks})`, [sourceProjectId, ...brought])) {
-          db().run('INSERT OR IGNORE INTO story_terms (project_id, term, entry_id) VALUES (?, ?, ?)', [targetProjectId, t.term, newId[t.entry_id]]);
+        for (const t of db().all(
+          `SELECT t.term, t.entry_id, g.name AS group_name FROM story_terms t LEFT JOIN image_groups g ON g.id = t.group_id
+           WHERE t.project_id = ? AND t.entry_id IN (${marks})`,
+          [sourceProjectId, ...brought]
+        )) {
+          // an outfit tag follows the copied card's outfit of the same name
+          const group = t.group_name
+            ? db().get('SELECT id FROM image_groups WHERE entry_id = ? AND name = ?', [newId[t.entry_id], t.group_name])
+            : null;
+          db().run('INSERT OR IGNORE INTO story_terms (project_id, term, entry_id, group_id) VALUES (?, ?, ?, ?)', [
+            targetProjectId, t.term, newId[t.entry_id], group ? group.id : null,
+          ]);
         }
         touchProject(targetProjectId);
       });
@@ -976,15 +986,48 @@ function createStore(getLib) {
     for (const d of db().all("SELECT entry_id, value FROM entry_details WHERE section_key = 'basics' AND field_key = 'aliases'")) {
       aliases[d.entry_id] = displayValue(d.value).split(',').map((a) => a.trim()).filter(Boolean);
     }
+    const entries = listEntries({ projectId });
+    const labels = {}; // category -> what its image groups are called (Outfit, Area…)
+    const groupLabel = (categoryId) => {
+      if (!(categoryId in labels)) {
+        const t = resolveTemplate(db().get('SELECT * FROM categories WHERE id = ?', [categoryId]));
+        labels[categoryId] = t.groups ? t.groups.singular : null;
+      }
+      return labels[categoryId];
+    };
+    // Outfits (and other image groups) with a cover picture each, for tagging.
+    const groups = {};
+    if (entries.length) {
+      const marks = entries.map(() => '?').join(',');
+      for (const g of db().all(
+        `SELECT g.id, g.entry_id, g.name,
+           (SELECT COALESCE(i.thumb_path, i.file_path) FROM images i WHERE i.group_id = g.id ORDER BY i.sort_order LIMIT 1) AS cover
+         FROM image_groups g WHERE g.entry_id IN (${marks}) ORDER BY g.sort_order, g.created_at`,
+        entries.map((e) => e.id)
+      )) {
+        (groups[g.entry_id] ||= []).push({ id: g.id, name: g.name, cover: g.cover });
+      }
+    }
     return {
       nodes: db().all('SELECT * FROM story_nodes WHERE project_id = ? ORDER BY sort_order, created_at', [projectId]),
-      terms: db().all('SELECT term, entry_id FROM story_terms WHERE project_id = ?', [projectId]),
-      entries: listEntries({ projectId }).map((e) => ({
+      terms: db().all('SELECT term, entry_id, group_id FROM story_terms WHERE project_id = ?', [projectId]),
+      entries: entries.map((e) => ({
         id: e.id, name: e.name, kind: e.category_kind, icon: e.category_icon, summary: e.summary,
-        cover: e.cover_thumb || e.cover_file, aliases: aliases[e.id] || [],
+        cover: e.cover_thumb || e.cover_file, aliases: aliases[e.id] || [], groups: groups[e.id] || [],
+        groupLabel: groupLabel(e.category_id),
       })),
     };
   }
+
+  const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' };
+  const plainText = (content) =>
+    /^\s*</.test(content)
+      ? content
+          .replace(/<\/(p|h[1-6])>|<br\s*\/?>/gi, '\n') // list items and quotes hold paragraphs
+          .replace(/<[^>]+>/g, '')
+          .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, e) => ENTITIES[e])
+          .replace(/\n+$/, '')
+      : content;
 
   const storyNode = (id) => requireRow('SELECT * FROM story_nodes WHERE id = ?', [id], 'Story section');
 
@@ -1008,12 +1051,16 @@ function createStore(getLib) {
     return storyNode(id);
   }
 
-  function updateStoryNode(id, { title, content }) {
+  // content: the editor's HTML (or plain text); plain: the same text without
+  // formatting, worked out here when the caller doesn't send it.
+  function updateStoryNode(id, { title, content, plain }) {
     const node = storyNode(id);
+    const text = content !== undefined ? String(content) : node.content;
     db().tx(() => {
-      db().run('UPDATE story_nodes SET title = ?, content = ?, updated_at = ? WHERE id = ?', [
+      db().run('UPDATE story_nodes SET title = ?, content = ?, plain = ?, updated_at = ? WHERE id = ?', [
         title && title.trim() ? title.trim() : node.title,
-        content !== undefined ? String(content) : node.content,
+        text,
+        content === undefined ? node.plain : plain !== undefined ? String(plain) : plainText(text),
         now(),
         id,
       ]);
@@ -1030,10 +1077,17 @@ function createStore(getLib) {
     db().tx(() => ids.forEach((id, i) => db().run('UPDATE story_nodes SET sort_order = ? WHERE id = ?', [i, id])));
   }
 
-  function setStoryTerm(projectId, term, entryId) {
+  // groupId: optionally one outfit (image group) of that card
+  function setStoryTerm(projectId, term, entryId, groupId = null) {
     if (!term || !term.trim()) throw new Error('Nothing to tag');
+    if (groupId) {
+      const g = db().get('SELECT entry_id FROM image_groups WHERE id = ?', [groupId]);
+      if (!g || g.entry_id !== entryId) throw new Error('That outfit belongs to another card');
+    }
     db().tx(() =>
-      db().run('INSERT OR REPLACE INTO story_terms (project_id, term, entry_id) VALUES (?, ?, ?)', [projectId, term.trim(), entryId])
+      db().run('INSERT OR REPLACE INTO story_terms (project_id, term, entry_id, group_id) VALUES (?, ?, ?, ?)', [
+        projectId, term.trim(), entryId, entryId ? groupId : null,
+      ])
     );
   }
 

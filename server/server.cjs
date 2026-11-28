@@ -70,8 +70,11 @@ async function startServer({ dataDir, libraryDir = null, password, port = 8080, 
   }
   const currentLib = () => (embedded ? embedded.library() : lib);
   const changed = () => embedded && embedded.onChange && embedded.onChange();
+  const shared = createHandlers({ store, settings, ai });
   const handlers = {
-    ...createHandlers({ store, settings, ai }),
+    ...shared,
+    // the browser can't change the desktop app's sharing settings
+    'settings:set': (patch = {}) => shared['settings:set']({ ...patch, sharePassword: undefined, shareOnStart: undefined }),
     'app:info': () => ({
       host: 'web',
       local: open,

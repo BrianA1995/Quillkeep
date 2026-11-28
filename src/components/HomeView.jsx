@@ -13,7 +13,7 @@ export default function HomeView({ projects, series = [], onOpen, onGlobal, onNe
         </div>
         <div className="header-actions">
           <button className="btn" onClick={onGlobal}>🌐 Global Library</button>
-          <button className="btn btn-primary" onClick={onNewProject}>＋ New Project</button>
+          <button className="btn btn-primary" data-tour="new-project" onClick={onNewProject}>＋ New Project</button>
         </div>
       </header>
 

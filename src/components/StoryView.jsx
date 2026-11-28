@@ -6,34 +6,18 @@ import { useDialogs } from './Dialogs.jsx';
 import { AutoField } from './Fields.jsx';
 import EntryPickerModal from './EntryPickerModal.jsx';
 import InfoTip from './InfoTip.jsx';
+import StoryEditor from './StoryEditor.jsx';
+import ExportStoryModal from './ExportStoryModal.jsx';
+import { countWords as words } from '../storyText.js';
 
 const LEVELS = ['Act', 'Chapter', 'Scene'];
-const words = (text) => (text.trim() ? text.trim().split(/\s+/).length : 0);
-
-// Textarea over a mirror of the same text that draws the highlights.
-function TaggedEditor({ value, mentions, onChange, onSelect }) {
-  const parts = [];
-  let at = 0;
-  for (const m of mentions) {
-    parts.push(value.slice(at, m.start));
-    parts.push(<mark key={m.start} className={m.entryIds.length > 1 ? 'unsure' : ''}>{value.slice(m.start, m.end)}</mark>);
-    at = m.end;
-  }
-  parts.push(value.slice(at));
-  const report = (e) => onSelect(e.target.selectionStart, e.target.selectionEnd);
-  return (
-    <div className="story-editor">
-      <div className="story-mirror" aria-hidden="true">{parts}{'​'}</div>
-      <textarea value={value} placeholder="Write your story here…" onChange={(e) => onChange(e.target.value)} onSelect={report} onClick={report} />
-    </div>
-  );
-}
 
 export default function StoryView({ projectId, projectName, nodeId, onSelectNode, onOpenEntry, version }) {
   const dialogs = useDialogs();
   const [data, setData] = useState(null);
   const [selection, setSelection] = useState(null); // [start, end]
   const [picking, setPicking] = useState(null); // word being tagged
+  const [exporting, setExporting] = useState(false);
   const pending = useRef(null);
   const timer = useRef(null);
 
@@ -41,7 +25,7 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
     clearTimeout(timer.current);
     const save = pending.current;
     pending.current = null;
-    if (save) api.updateStoryNode(save.id, { content: save.content }).catch(dialogs.error);
+    if (save) api.updateStoryNode(save.id, { content: save.content, plain: save.plain }).catch(dialogs.error);
   }, [dialogs]);
 
   const load = useCallback(() => {
@@ -62,8 +46,9 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
 
   const terms = useMemo(() => (data ? buildTerms(data.entries, data.terms) : []), [data?.entries, data?.terms]);
   const byId = useMemo(() => new Map((data?.entries || []).map((e) => [e.id, e])), [data?.entries]);
+  const groupName = (entryId, groupId) => byId.get(entryId)?.groups.find((g) => g.id === groupId)?.name;
   const node = data?.nodes.find((n) => n.id === nodeId) || data?.nodes.find((n) => !n.parent_id) || null;
-  const mentions = useMemo(() => (node ? findMentions(node.content, terms) : []), [node?.content, terms]);
+  const mentions = useMemo(() => (node ? findMentions(node.plain, terms) : []), [node?.plain, terms]);
 
   useEffect(() => setSelection(null), [node?.id]);
 
@@ -168,12 +153,12 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
     );
   }
 
-  function edit(content) {
+  function edit(content, plain) {
     if (pending.current && pending.current.id !== node.id) flush();
-    pending.current = { id: node.id, content };
+    pending.current = { id: node.id, content, plain };
     clearTimeout(timer.current);
     timer.current = setTimeout(flush, 600);
-    setData((d) => ({ ...d, nodes: d.nodes.map((n) => (n.id === node.id ? { ...n, content } : n)) }));
+    setData((d) => ({ ...d, nodes: d.nodes.map((n) => (n.id === node.id ? { ...n, content, plain } : n)) }));
   }
 
   // What the cursor or selection is on.
@@ -182,13 +167,30 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
   if (selection) {
     const [start, end] = selection;
     if (end > start) {
-      const text = node.content.slice(start, end).trim().replace(/^[“"(]+|[.,;:!?”")]+$/g, '').replace(/['’]s$/, '');
+      const text = node.plain.slice(start, end).trim().replace(/^[“"(]+|[.,;:!?”")]+$/g, '').replace(/['’]s$/, '');
       if (text.length > 1 && text.length <= 60 && !text.includes('\n')) selected = text;
     } else clicked = mentions.find((m) => start >= m.start && start <= m.end) || null;
   }
   const word = selected || clicked?.term;
 
-  const tag = (term, entryId) => run(() => api.setStoryTerm(projectId, term, entryId)).then(() => setSelection(null));
+  const tag = (term, entryId, groupId = null) => run(() => api.setStoryTerm(projectId, term, entryId, groupId)).then(() => setSelection(null));
+
+  // After choosing a card that has outfits (or areas…), optionally pick one.
+  async function tagWithGroup(term, entryId) {
+    const e = byId.get(entryId);
+    if (!e?.groups.length) return tag(term, entryId);
+    const label = (e.groupLabel || 'Outfit').toLowerCase();
+    const values = await dialogs.form({
+      title: `“${term}”: ${e.name}`,
+      okLabel: 'Tag',
+      message: `Is this one of ${e.name}’s ${label}s?`,
+      fields: [{
+        name: 'groupId', label: e.groupLabel || 'Outfit', type: 'select', value: '',
+        options: [{ value: '', label: `Just ${e.name}` }, ...e.groups.map((g) => ({ value: g.id, label: g.name }))],
+      }],
+    });
+    if (values) return tag(term, entryId, values.groupId || null);
+  }
 
   async function newCardFor(term) {
     const cats = await api.listCategories(projectId);
@@ -209,6 +211,10 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
   }
 
   const tagged = [...new Set(mentions.filter((m) => m.entryIds.length === 1).map((m) => m.entryIds[0]))].map((id) => byId.get(id));
+  const outfits = [...new Map(mentions.filter((m) => m.groupId).map((m) => [m.groupId, m])).values()].map((m) => {
+    const e = byId.get(m.entryIds[0]);
+    return { e, g: e.groups.find((g) => g.id === m.groupId) };
+  });
 
   return (
     <div className="story-layout">
@@ -216,6 +222,7 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
         <div className="story-tree-head">
           <strong>Outline <InfoTip text={HELP.storyOutline} /></strong>
           <button className="btn btn-small" onClick={() => addNode(null)}>＋ Story</button>
+          <button className="btn btn-small" title="Save as a Word document" onClick={() => setExporting(true)}>⬇ Export</button>
         </div>
         {renderTree(null, 0)}
       </nav>
@@ -230,7 +237,7 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
           />
           <button className="btn btn-small" onClick={() => addNode(node)}>＋ Add inside</button>
         </div>
-        <div className="meta">{words(node.content)} words · {words(data.nodes.map((n) => n.content).join(' '))} in the whole project</div>
+        <div className="meta">{words(node.plain)} words · {words(data.nodes.map((n) => n.plain).join(' '))} in the whole project</div>
 
         <div className="tag-bar">
           {!word && <span className="meta">Names are tagged automatically. Click one to open its card, or select any word to tag it. <InfoTip text={HELP.storyTags} /></span>}
@@ -239,7 +246,9 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
               <strong>“{word}”</strong>
               {clicked?.entryIds.map((id) => (
                 <span key={id} className="row">
-                  <button className="btn btn-small" onClick={() => onOpenEntry(id)}>{byId.get(id).icon} Open {byId.get(id).name}</button>
+                  <button className="btn btn-small" onClick={() => onOpenEntry(id)}>
+                    {byId.get(id).icon} Open {byId.get(id).name}{clicked.groupId ? ` · ${groupName(id, clicked.groupId)}` : ''}
+                  </button>
                   {clicked.entryIds.length > 1 && <button className="btn btn-small btn-primary" onClick={() => tag(word, id)}>Always this one</button>}
                 </span>
               ))}
@@ -250,7 +259,7 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
           )}
         </div>
 
-        <TaggedEditor key={node.id} value={node.content} mentions={mentions} onChange={edit} onSelect={(a, b) => setSelection([a, b])} />
+        <StoryEditor key={node.id} content={node.content} terms={terms} onChange={edit} onSelect={(a, b) => setSelection([a, b])} />
 
         {tagged.length > 0 && (
           <div className="story-cast">
@@ -258,6 +267,11 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
             {tagged.map((e) => (
               <button key={e.id} className="cast-chip" onClick={() => onOpenEntry(e.id)} title={e.summary}>
                 {e.cover ? <img src={imgUrl(e.cover)} alt="" /> : <span>{e.icon}</span>} {e.name}
+              </button>
+            ))}
+            {outfits.map(({ e, g }) => (
+              <button key={g.id} className="cast-chip outfit" onClick={() => onOpenEntry(e.id)} title={`${e.name}: ${g.name}`}>
+                {g.cover ? <img src={imgUrl(g.cover)} alt="" /> : <span>👗</span>} {e.name} · {g.name}
               </button>
             ))}
           </div>
@@ -268,7 +282,10 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
             <summary>Your tags ({data.terms.length})</summary>
             {data.terms.map((t) => (
               <div key={t.term} className="row">
-                <span>“{t.term}” → {t.entry_id ? byId.get(t.entry_id)?.name || '(card not in this project)' : 'never tagged'}</span>
+                <span>
+                  “{t.term}” → {t.entry_id ? byId.get(t.entry_id)?.name || '(card not in this project)' : 'never tagged'}
+                  {t.group_id && groupName(t.entry_id, t.group_id) ? ` · ${groupName(t.entry_id, t.group_id)}` : ''}
+                </span>
                 <button className="icon-btn small" title="Forget this" onClick={() => run(() => api.removeStoryTerm(projectId, t.term))}>×</button>
               </div>
             ))}
@@ -276,6 +293,9 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
         )}
       </section>
 
+      {exporting && (
+        <ExportStoryModal nodes={data.nodes} currentId={node.id} projectName={projectName} onClose={() => setExporting(false)} />
+      )}
       {picking && (
         <EntryPickerModal
           single
@@ -286,7 +306,7 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
           onPick={([id]) => {
             const term = picking;
             setPicking(null);
-            tag(term, id);
+            tagWithGroup(term, id);
           }}
         />
       )}

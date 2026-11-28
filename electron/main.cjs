@@ -1,7 +1,7 @@
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
-const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, net, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, net, session, shell } = require('electron');
 const settings = require('./settings.cjs');
 const { Library, copyLibrary, IMAGE_EXTENSIONS, LIBRARY_ITEMS } = require('./library.cjs');
 const { createStore } = require('./store.cjs');
@@ -11,8 +11,20 @@ const os = require('os');
 const { startServer } = require('../server/server.cjs');
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
+// Which program this is (set when packaging, see package.json "dist"):
+//   personal - one person on this computer: no passwords, no sharing
+//   network  - can share on the home network (with a password) and connect to a server
+//   full     - running from source: everything
+const EDITION = require('../package.json').edition || 'full';
+const NETWORK = EDITION !== 'personal';
+const notInThisVersion = () => {
+  throw new Error('Sharing is only in “AI Story Telling Network”.');
+};
+
+// Both programs use the same settings and library, so you can switch between them.
 // Testing hooks: run with an isolated profile and/or save a screenshot then quit.
 if (process.env.STORY_USER_DATA) app.setPath('userData', process.env.STORY_USER_DATA);
+else app.setPath('userData', path.join(app.getPath('appData'), 'AI Story Telling'));
 const SMOKE_SCREENSHOT = process.env.STORY_SMOKE_SCREENSHOT;
 
 let mainWindow = null;
@@ -169,17 +181,25 @@ function registerIpc() {
   const desktop = {
     'app:info': () => ({
       host: 'desktop',
+      edition: EDITION,
       version: app.getVersion(),
       libraryPath: library ? library.root : null,
       settings: settings.publicSettings(settings.load()),
     }),
-    'settings:set': (patch) => {
+    'settings:set': async (patch) => {
+      if (!NETWORK && (patch.sharePassword !== undefined || patch.shareOnStart !== undefined)) notInThisVersion();
       const saved = shared['settings:set'](patch);
+      // a new password applies to sharing that is already running
+      if (patch.sharePassword !== undefined && web?.network) {
+        if (settings.load().sharePassword) await shareOnNetwork(null, { quiet: true });
+        else await stopWeb();
+      }
       buildMenu();
       return saved;
     },
-    'desktop:connectServer': (url) => connectToServer(url),
+    'desktop:connectServer': (url) => (NETWORK ? connectToServer(url) : notInThisVersion()),
     'desktop:webStatus': () => webStatus(),
+    'desktop:openGuide': () => openGuide(),
     'desktop:openWeb': () => openInBrowser(),
     'desktop:shareWeb': (password) => shareOnNetwork(password),
     'desktop:stopWeb': () => stopWeb(),
@@ -274,8 +294,14 @@ async function openInBrowser() {
   return webStatus();
 }
 
-async function shareOnNetwork(password) {
-  const status = await startWeb({ network: true, password });
+// password: a new one to save, or nothing to use the saved one
+async function shareOnNetwork(password, { quiet = false } = {}) {
+  if (!NETWORK) notInThisVersion();
+  if (password) settings.update({ sharePassword: String(password) });
+  const saved = settings.load().sharePassword;
+  if (!saved) throw new Error('Set a sharing password first (Preferences → Network sharing).');
+  const status = await startWeb({ network: true, password: saved });
+  if (quiet) return status;
   dialog.showMessageBox(mainWindow, {
     type: 'info',
     title: 'Sharing on your network',
@@ -286,6 +312,18 @@ async function shareOnNetwork(password) {
       'If Windows asks whether to allow network access, choose Private networks.',
   });
   return status;
+}
+
+// The user guide (dist/user-guide.html) in its own window; links open in the browser.
+let guideWindow = null;
+function openGuide() {
+  if (guideWindow && !guideWindow.isDestroyed()) return guideWindow.focus();
+  guideWindow = new BrowserWindow({ width: 980, height: 820, title: 'AI Story Telling: User Guide', autoHideMenuBar: true });
+  guideWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  guideWindow.loadFile(path.join(__dirname, '..', 'dist', 'user-guide.html'));
 }
 
 const runOrShow = (fn) => () => fn().catch((err) => dialog.showErrorBox('Web browser', err.message));
@@ -341,9 +379,9 @@ function buildMenu() {
       submenu: [
         { label: 'New Project…', accelerator: 'CmdOrCtrl+N', click: () => notify('menu:newProject') },
         { type: 'separator' },
-        { label: 'Open in Web Browser', enabled: !remote, click: runOrShow(openInBrowser) },
-        { label: 'Share on My Network…', enabled: !remote, click: () => notify('menu:shareWeb') },
-        { label: web?.network ? 'Stop Web Sharing' : 'Stop Web Version', enabled: !!web, click: runOrShow(stopWeb) },
+        { label: 'Open in Web Browser (this computer only)', enabled: !remote, click: runOrShow(openInBrowser) },
+        ...(NETWORK ? [{ label: 'Share on My Network…', enabled: !remote, click: () => notify('menu:shareWeb') }] : []),
+        { label: web?.network ? 'Stop Sharing' : 'Stop Web Version', enabled: !!web, click: runOrShow(stopWeb) },
         { type: 'separator' },
         {
           label: 'Back Up Library…',
@@ -375,9 +413,11 @@ function buildMenu() {
         },
         { label: 'Open Library Folder', enabled: !remote, click: () => library && shell.openPath(library.root) },
         { type: 'separator' },
-        remote
-          ? { label: `Disconnect from ${remote} (use this computer's library)`, click: useLocalLibrary }
-          : { label: 'Connect to Server…', click: () => notify('menu:connectServer') },
+        ...(remote
+          ? [{ label: `Disconnect from ${remote} (use this computer's library)`, click: useLocalLibrary }]
+          : NETWORK
+            ? [{ label: 'Connect to Server…', click: () => notify('menu:connectServer') }]
+            : []),
         { type: 'separator' },
         {
           label: 'Theme',
@@ -406,6 +446,9 @@ function buildMenu() {
     {
       label: 'Help',
       submenu: [
+        { label: 'Show the Tour', enabled: !remote, click: () => notify('menu:tour') },
+        { label: 'User Guide', click: openGuide },
+        { type: 'separator' },
         {
           label: 'About AI Story Telling',
           click: () =>
@@ -424,6 +467,10 @@ function buildMenu() {
 // ---------- Window ----------
 function createWindow() {
   const remote = settings.load().serverUrl;
+  // Testing hook: save downloads (e.g. Word exports) to a folder without asking.
+  if (process.env.STORY_DOWNLOAD_DIR) {
+    session.defaultSession.on('will-download', (_e, item) => item.setSavePath(path.join(process.env.STORY_DOWNLOAD_DIR, item.getFilename())));
+  }
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -501,6 +548,10 @@ app.whenReady().then(async () => {
   registerIpc();
   buildMenu();
   createWindow();
+  const s = settings.load();
+  if (NETWORK && s.shareOnStart && s.sharePassword && !s.serverUrl) {
+    shareOnNetwork(null, { quiet: true }).catch((err) => dialog.showErrorBox('Network sharing', `Sharing could not start: ${err.message}`));
+  }
 });
 
 // release the library lock however the app ends

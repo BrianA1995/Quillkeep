@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const CHANNELS = [
   'app:info', 'settings:set', 'desktop:connectServer',
-  'desktop:webStatus', 'desktop:openWeb', 'desktop:shareWeb', 'desktop:stopWeb',
+  'desktop:webStatus', 'desktop:openWeb', 'desktop:shareWeb', 'desktop:stopWeb', 'desktop:openGuide',
   'library:change', 'library:openFolder', 'library:backup',
   'projects:list', 'projects:get', 'projects:create', 'projects:update', 'projects:delete',
   'categories:list', 'categories:create', 'categories:update', 'categories:delete',
@@ -22,7 +22,7 @@ const CHANNELS = [
   'links:add', 'links:update', 'links:remove', 'links:candidates',
 ];
 
-const EVENTS = ['menu:newProject', 'menu:preferences', 'menu:connectServer', 'menu:shareWeb', 'library:changed', 'settings:changed', 'data:changed'];
+const EVENTS = ['menu:newProject', 'menu:preferences', 'menu:connectServer', 'menu:shareWeb', 'menu:tour', 'library:changed', 'settings:changed', 'data:changed'];
 
 contextBridge.exposeInMainWorld('storyApi', {
   invoke: (channel, ...args) => {

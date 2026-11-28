@@ -49,7 +49,7 @@ export const HELP = {
   storyOutline:
     'Your story as nested drop-downs: the story, then acts, chapters, scenes, or whatever you like, as deep as you want. Hover a line to add inside it, move it or delete it. Every level can hold writing.',
   storyTags:
-    'Card names, first and last names and aliases are tagged as you type. For anything else (“the old man”), select it and choose “Tag as…” once. A dotted underline means more than one card fits.',
+    'Card names, first and last names and aliases are tagged as you type. For anything else (“the old man”), select it and choose “Tag as…” once. A dotted underline means more than one card fits. Outfits (purple, dashed) are tagged when their name appears in the same paragraph as their character, e.g. “Kael pulled on his Scout Leathers”; to tag one by hand, choose “Tag as…”, the character, then the outfit.',
   appearsIn: 'Story sections where this card is named. Click one to jump there.',
   series:
     'Group books into a series (📚), like a trilogy. Add a book with ＋ on the series. In a book, “Bring from another book” carries characters, places and more over from earlier books.',
@@ -59,6 +59,8 @@ export const HELP = {
   aiKeyServer: 'Stored on your story server and used only from there; it is never sent back to the browser.',
   webBrowser:
     'The app can show this same library in a web browser. "Open in Browser" works on this computer only. "Share on My Network" lets phones, tablets and other computers at home open it too (with a password) while this app stays open.',
+  sharing:
+    'Network version only. While sharing, anyone on your home network who knows the password can open your stories in a web browser (http://<this computer>:8080). Nothing is reachable from the internet. Sharing stops when you close the app.',
   server:
     'Run AI Story Telling on your own server (for example on Proxmox) to use it from any browser. The desktop app can connect to the same server, so everything stays in one library.',
   preset: 'Starts the project with the categories that fit the genre. You can change them any time from the project’s Categories button.',

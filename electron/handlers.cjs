@@ -70,7 +70,7 @@ function createHandlers({ store, settings, ai, notify = () => {} }) {
     'story:update': (id, patch) => store.updateStoryNode(id, patch),
     'story:delete': (id) => store.deleteStoryNode(id),
     'story:reorder': (ids) => store.reorderStoryNodes(ids),
-    'story:setTerm': (projectId, term, entryId) => store.setStoryTerm(projectId, term, entryId),
+    'story:setTerm': (projectId, term, entryId, groupId) => store.setStoryTerm(projectId, term, entryId, groupId),
     'story:removeTerm': (projectId, term) => store.removeStoryTerm(projectId, term),
 
     'links:add': (fromId, toId, role) => store.addLink(fromId, toId, role),

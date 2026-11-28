@@ -65,3 +65,25 @@ test('names, aliases, nicknames and ambiguity are tagged correctly', async () =>
   assert.strictEqual(s.storyData(p.id).terms.length, 0);
   lib.close();
 });
+
+test('outfits are tagged with their character', async () => {
+  const { lib, s, p, mk, buildTerms, findMentions } = await setup();
+  const kael = mk('Kael Ardent');
+  const g = s.createGroup(kael.id, 'Scout Leathers');
+  const node = s.createStoryNode({ projectId: p.id, title: 'One' });
+  s.updateStoryNode(node.id, { content: 'Kael pulled on his Scout Leathers. Later, the old coat tore.' });
+  let data = s.storyData(p.id);
+  assert.deepStrictEqual(data.entries.find((e) => e.id === kael.id).groups.map((x) => x.name), ['Scout Leathers']);
+  assert.strictEqual(data.entries.find((e) => e.id === kael.id).groupLabel, 'Outfit');
+  let found = findMentions(data.nodes[0].content, buildTerms(data.entries, data.terms));
+  assert.deepStrictEqual(found.map((m) => [m.term, m.groupId || null]), [['Kael', null], ['Scout Leathers', g.id]]);
+  s.setStoryTerm(p.id, 'the old coat', kael.id, g.id);
+  data = s.storyData(p.id);
+  found = findMentions(data.nodes[0].content, buildTerms(data.entries, data.terms));
+  assert.strictEqual(found.find((m) => m.term === 'the old coat').groupId, g.id);
+  const other = mk('Lyra Venn');
+  assert.throws(() => s.setStoryTerm(p.id, 'x', other.id, g.id), /another card/);
+  s.deleteGroup(g.id);
+  assert.strictEqual(s.storyData(p.id).terms.find((t) => t.term === 'the old coat').group_id, null);
+  lib.close();
+});

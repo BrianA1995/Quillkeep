@@ -14,6 +14,9 @@ const DEFAULTS = {
   aiModel: 'llama3.1',
   aiKeys: {}, // provider -> API key (encrypted on disk where the host supports it)
   serverUrl: '', // desktop only: when set, the window shows the library on this server
+  sharePassword: '', // network edition: password for sharing on the home network (encrypted on disk)
+  shareOnStart: false, // network edition: start sharing when the app opens
+  tourDone: false, // the first-run tour has been seen
 };
 
 // Only these settings can be changed from the UI, and only to sensible values.
@@ -25,6 +28,12 @@ function cleanPatch(patch = {}) {
   if (PROVIDERS[patch.aiProvider]) out.aiProvider = patch.aiProvider;
   if (typeof patch.aiUrl === 'string' && /^https?:\/\//.test(patch.aiUrl.trim())) out.aiUrl = patch.aiUrl.trim();
   if (typeof patch.aiModel === 'string') out.aiModel = patch.aiModel.trim().slice(0, 200);
+  if (typeof patch.sharePassword === 'string') {
+    if (patch.sharePassword && patch.sharePassword.length < 4) throw new Error('Choose a password of at least 4 characters.');
+    out.sharePassword = patch.sharePassword.slice(0, 200);
+  }
+  if (typeof patch.shareOnStart === 'boolean') out.shareOnStart = patch.shareOnStart;
+  if (typeof patch.tourDone === 'boolean') out.tourDone = patch.tourDone;
   if (patch.aiKeys && typeof patch.aiKeys === 'object') {
     out.aiKeys = {};
     for (const [provider, key] of Object.entries(patch.aiKeys)) {
@@ -36,10 +45,10 @@ function cleanPatch(patch = {}) {
 
 // What the UI may see: never the keys themselves.
 function publicSettings(s) {
-  const { aiKeys = {}, ...rest } = s;
+  const { aiKeys = {}, sharePassword, ...rest } = s;
   const keys = {};
   for (const [provider, key] of Object.entries(aiKeys)) if (key) keys[provider] = `••••${key.slice(-4)}`;
-  return { ...rest, aiKeys: keys, aiProviders: PROVIDERS };
+  return { ...rest, aiKeys: keys, aiProviders: PROVIDERS, hasSharePassword: !!sharePassword };
 }
 
 // secret: optional {encrypt, decrypt} used for API keys on disk.
@@ -58,20 +67,24 @@ function createSettings({ file, defaults = {}, secret = null }) {
     cache = { ...DEFAULTS, ...defaults, ...stored };
     for (const [k, v] of Object.entries(defaults)) if (!cache[k]) cache[k] = v;
     if (secret) {
-      cache.aiKeys = mapKeys(cache.aiKeys, (v) => {
+      const open = (v) => {
         try {
-          return secret.decrypt(v);
+          return v ? secret.decrypt(v) : v;
         } catch {
           return ''; // unreadable on this machine: the user re-enters it
         }
-      });
+      };
+      cache.aiKeys = mapKeys(cache.aiKeys, open);
+      cache.sharePassword = open(cache.sharePassword);
     }
     return cache;
   }
 
   function save(patch) {
     cache = { ...load(), ...patch };
-    const onDisk = secret ? { ...cache, aiKeys: mapKeys(cache.aiKeys, secret.encrypt) } : cache;
+    const onDisk = secret
+      ? { ...cache, aiKeys: mapKeys(cache.aiKeys, secret.encrypt), sharePassword: cache.sharePassword ? secret.encrypt(cache.sharePassword) : '' }
+      : cache;
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = file + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(onDisk, null, 2), { mode: 0o600 });

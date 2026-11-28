@@ -58,9 +58,10 @@ export const api = {
   appInfo: () => call('app:info'),
   setSettings: (patch) => call('settings:set', patch),
   connectServer: (url) => call('desktop:connectServer', url),
+  openGuide: () => (bridge ? call('desktop:openGuide') : window.open('user-guide.html', '_blank', 'noopener')),
   webStatus: () => call('desktop:webStatus'),
   openWeb: () => call('desktop:openWeb'),
-  shareWeb: (password) => call('desktop:shareWeb', password),
+  shareWeb: (password) => call('desktop:shareWeb', password || null),
   stopWeb: () => call('desktop:stopWeb'),
 
   // web server sign-in
@@ -131,7 +132,7 @@ export const api = {
   updateStoryNode: (id, patch) => call('story:update', id, patch),
   deleteStoryNode: (id) => call('story:delete', id),
   reorderStoryNodes: (ids) => call('story:reorder', ids),
-  setStoryTerm: (projectId, term, entryId) => call('story:setTerm', projectId, term, entryId),
+  setStoryTerm: (projectId, term, entryId, groupId) => call('story:setTerm', projectId, term, entryId, groupId),
   removeStoryTerm: (projectId, term) => call('story:removeTerm', projectId, term),
 
   aiStatus: () => call('ai:status'),

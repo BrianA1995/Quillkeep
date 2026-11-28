@@ -58,7 +58,7 @@ test('copying cards into a sequel brings details, connections, tags and custom c
   const cat2 = s.listCategories(b2.id).find((c) => c.id === i2.category_id);
   assert.strictEqual(cat2.name, 'Gods');
   assert.strictEqual(cat2.project_id, b2.id);
-  assert.deepStrictEqual(s.storyData(b2.id).terms, [{ term: 'the scout', entry_id: k2.id }]);
+  assert.deepStrictEqual(s.storyData(b2.id).terms, [{ term: 'the scout', entry_id: k2.id, group_id: null }]);
 
   // the copy changes independently
   s.setDetail(k2.id, 'personality', 'fears', 'Water');

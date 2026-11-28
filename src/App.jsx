@@ -7,6 +7,7 @@ import Workspace from './components/Workspace.jsx';
 import PreferencesModal from './components/PreferencesModal.jsx';
 import AiPanel from './components/AiPanel.jsx';
 import LoginView from './components/LoginView.jsx';
+import Tour from './components/Tour.jsx';
 
 // theme null = leave the page's theme alone
 function useTheme(theme) {
@@ -46,6 +47,8 @@ function StoryApp({ onSignOut }) {
   const [view, setView] = useState({ screen: 'home' });
   const [version, setVersion] = useState(0);
   const [showPrefs, setShowPrefs] = useState(false);
+  const [touring, setTouring] = useState(false);
+  const tourChecked = useRef(false);
   const [aiOpen, setAiOpen] = useState(true);
   const [openEntryId, setOpenEntryId] = useState(null);
   const [openRequest, setOpenRequest] = useState(null);
@@ -74,6 +77,12 @@ function StoryApp({ onSignOut }) {
   }, [version, dialogs]);
 
   useTheme(info?.settings?.theme);
+  // The tour opens by itself the first time the app is used.
+  useEffect(() => {
+    if (!info || tourChecked.current) return;
+    tourChecked.current = true;
+    if (!info.settings.tourDone) setTouring(true);
+  }, [info]);
   useEffect(() => {
     document.documentElement.dataset.grid = info?.settings?.gridSize || 'medium';
   }, [info?.settings?.gridSize]);
@@ -171,16 +180,29 @@ function StoryApp({ onSignOut }) {
   }
 
   // Let other computers on the home network use this app's library in a browser.
+  // The first time, choose the password (saved, encrypted, for next time).
   async function shareWeb() {
-    const values = await dialogs.form({
-      title: 'Share on My Network',
-      okLabel: 'Start Sharing',
-      message: 'Other computers on your home network will be able to open your stories in a web browser while this app is open. Choose the password they sign in with.',
-      fields: [{ name: 'password', label: 'Password', required: true, type: 'password' }],
-    });
-    if (!values) return false;
+    let password = null;
+    if (!info?.settings?.hasSharePassword) {
+      const values = await dialogs.form({
+        title: 'Share on My Network',
+        okLabel: 'Start Sharing',
+        message: 'Other devices on your home network will be able to open your stories in a web browser while this app is open. Choose the password they sign in with (at least 4 characters). You can change it in Preferences → Browser & Sharing.',
+        fields: [
+          { name: 'password', label: 'Password', required: true, type: 'password' },
+          { name: 'again', label: 'Type it again', required: true, type: 'password' },
+        ],
+      });
+      if (!values) return false;
+      if (values.password !== values.again) {
+        dialogs.error(new Error('The two passwords don’t match.'));
+        return false;
+      }
+      password = values.password;
+    }
     try {
-      await api.shareWeb(values.password);
+      await api.shareWeb(password);
+      loadInfo();
       return true;
     } catch (err) {
       dialogs.error(err);
@@ -217,6 +239,11 @@ function StoryApp({ onSignOut }) {
     settingsChanged: () => loadInfo(),
     connectServer,
     shareWeb,
+    showTour: () => {
+      setShowPrefs(false);
+      setView({ screen: 'home' });
+      setTouring(true);
+    },
     dataChanged: () => {
       setDataVersion((v) => v + 1);
       refresh();
@@ -230,6 +257,7 @@ function StoryApp({ onSignOut }) {
       onEvent('settings:changed', () => handlers.current.settingsChanged()),
       onEvent('menu:connectServer', () => handlers.current.connectServer()),
       onEvent('menu:shareWeb', () => handlers.current.shareWeb()),
+      onEvent('menu:tour', () => handlers.current.showTour()),
       onEvent('data:changed', () => handlers.current.dataChanged()),
     ];
     return () => offs.forEach((off) => off());
@@ -291,6 +319,14 @@ function StoryApp({ onSignOut }) {
       {aiEnabled && view.screen === 'workspace' && !aiOpen && (
         <button className="ai-reopen" onClick={() => setAiOpen(true)} title="Show the AI assistant">✨</button>
       )}
+      {touring && (
+        <Tour
+          onDone={() => {
+            setTouring(false);
+            if (!info?.settings?.tourDone) api.setSettings({ tourDone: true }).then(loadInfo).catch(() => {});
+          }}
+        />
+      )}
       {showPrefs && info && (
         <PreferencesModal
           info={info}
@@ -300,6 +336,8 @@ function StoryApp({ onSignOut }) {
           }}
           onSignOut={onSignOut}
           onShareWeb={shareWeb}
+          onShowTour={() => handlers.current.showTour()}
+          onOpenGuide={() => Promise.resolve(api.openGuide()).catch(dialogs.error)}
           onClose={() => setShowPrefs(false)}
           onSettings={async (patch) => {
             try {

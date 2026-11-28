@@ -185,6 +185,19 @@ const MIGRATIONS = [
   ALTER TABLE projects ADD COLUMN series_id TEXT REFERENCES series(id) ON DELETE SET NULL;
   ALTER TABLE projects ADD COLUMN book_order INTEGER NOT NULL DEFAULT 0;
   `,
+
+  // v6: a story tag can point at one outfit (image group) of a card
+  `
+  ALTER TABLE story_terms ADD COLUMN group_id TEXT REFERENCES image_groups(id) ON DELETE SET NULL;
+  `,
+
+  // v7: formatted story text. content now holds HTML from the editor (older
+  // sections are plain text until next edited); plain is the same text without
+  // formatting, used for name tagging, word counts and search.
+  `
+  ALTER TABLE story_nodes ADD COLUMN plain TEXT NOT NULL DEFAULT '';
+  UPDATE story_nodes SET plain = content;
+  `,
 ];
 
 const { BUILTIN_CATEGORIES } = require('./templates.cjs');

@@ -49,10 +49,10 @@ export default function Sidebar({
         <button className={`nav-item ${current === 'home' ? 'active' : ''}`} onClick={onHome}>
           <span className="nav-icon">🏠</span> Home
         </button>
-        <button className={`nav-item ${current === null ? 'active' : ''}`} onClick={onGlobal}>
+        <button data-tour="global" className={`nav-item ${current === null ? 'active' : ''}`} onClick={onGlobal}>
           <span className="nav-icon">🌐</span> Global Library
         </button>
-        <div className="nav-heading">
+        <div className="nav-heading" data-tour="projects">
           <span>Projects <InfoTip text={HELP.series} /></span>
           <span>
             <button className="icon-btn small" title="New series (e.g. a trilogy)" onClick={onNewSeries}>📚</button>
@@ -84,7 +84,7 @@ export default function Sidebar({
         </div>
       </nav>
       <div className="sidebar-footer">
-        <div className="nav-item ai-toggle">
+        <div className="nav-item ai-toggle" data-tour="ai">
           <span className="nav-icon">✨</span>
           <span className="grow">AI Assistant <InfoTip text={HELP.aiSwitch} /></span>
           <label className="switch" title={aiEnabled ? 'AI is on' : 'AI is off'}>
@@ -92,7 +92,7 @@ export default function Sidebar({
             <span className="slider" />
           </label>
         </div>
-        <button className="nav-item" onClick={onPreferences}>
+        <button className="nav-item" data-tour="prefs" onClick={onPreferences}>
           <span className="nav-icon">⚙️</span> Preferences
         </button>
         {libraryPath && (

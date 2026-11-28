@@ -53,7 +53,7 @@ export default function EntryDetail({ entryId, projectId, categories, projects, 
     api.storyData(projectId)
       .then(({ nodes, entries, terms }) => {
         const matcher = buildTerms(entries, terms);
-        setAppearances(nodes.filter((n) => findMentions(n.content, matcher).some((m) => m.entryIds.length === 1 && m.entryIds[0] === entryId)));
+        setAppearances(nodes.filter((n) => findMentions(n.plain, matcher).some((m) => m.entryIds.length === 1 && m.entryIds[0] === entryId)));
       })
       .catch(() => setAppearances([]));
   }, [projectId, entryId, version]);
