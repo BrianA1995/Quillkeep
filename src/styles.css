@@ -952,3 +952,19 @@ details.tutorial ol { margin: 8px 0 4px; padding-left: 20px; font-size: 14px; li
 .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: -2px; margin-right: 6px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .tour-icon { font-size: 40px; text-align: center; line-height: 1; margin: 4px 0 2px; }
+
+/* ---------- Tag window (click a tagged name in the story) ---------- */
+.tag-pop { position: fixed; z-index: 60; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.tag-pop-head { display: flex; align-items: center; justify-content: space-between; }
+.tag-pop-card { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+.tag-pop-cover { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
+.tag-pop-icon { font-size: 22px; width: 34px; text-align: center; }
+.tag-pop-wear { display: flex; flex-direction: column; gap: 5px; }
+.wear-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.wear-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border: 1px dashed #8e5bb5; border-radius: 999px; background: none; color: var(--text); cursor: pointer; font: inherit; font-size: 13px; }
+.wear-chip img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+.wear-chip span { width: 24px; text-align: center; }
+.wear-chip:last-child { padding-left: 10px; border-color: var(--border); }
+.wear-chip:hover { background: color-mix(in srgb, #8e5bb5 10%, transparent); }
+.wear-chip.active { background: color-mix(in srgb, #8e5bb5 20%, transparent); border-style: solid; font-weight: 600; }
+.tag-pop-foot { border-top: 1px solid var(--border); padding-top: 8px; }

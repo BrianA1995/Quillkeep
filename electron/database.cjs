@@ -198,6 +198,18 @@ const MIGRATIONS = [
   ALTER TABLE story_nodes ADD COLUMN plain TEXT NOT NULL DEFAULT '';
   UPDATE story_nodes SET plain = content;
   `,
+
+  // v8: what a character is wearing (or which variant/area of a card is meant)
+  // from a story section onwards, until a later section changes it.
+  // group_id NULL = "nothing in particular" from here on.
+  `
+  CREATE TABLE story_wearing (
+    node_id TEXT NOT NULL REFERENCES story_nodes(id) ON DELETE CASCADE,
+    entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+    group_id TEXT REFERENCES image_groups(id) ON DELETE CASCADE,
+    PRIMARY KEY (node_id, entry_id)
+  );
+  `,
 ];
 
 const { BUILTIN_CATEGORIES } = require('./templates.cjs');

@@ -57,3 +57,4 @@ export function offsetAt(pos, docPos) {
 }
 
 export const countWords = (text) => (text || '').split(/\s+/).filter(Boolean).length;
+

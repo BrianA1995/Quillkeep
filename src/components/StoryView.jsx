@@ -9,6 +9,8 @@ import InfoTip from './InfoTip.jsx';
 import StoryEditor from './StoryEditor.jsx';
 import ExportStoryModal from './ExportStoryModal.jsx';
 import { countWords as words } from '../storyText.js';
+import { wearingAt } from '../wearing.mjs';
+import TagPopover from './TagPopover.jsx';
 
 const LEVELS = ['Act', 'Chapter', 'Scene'];
 
@@ -18,6 +20,7 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
   const [selection, setSelection] = useState(null); // [start, end]
   const [picking, setPicking] = useState(null); // word being tagged
   const [exporting, setExporting] = useState(false);
+  const [pop, setPop] = useState(null); // { offset, x, y }: a click on the text
   const pending = useRef(null);
   const timer = useRef(null);
 
@@ -50,7 +53,11 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
   const node = data?.nodes.find((n) => n.id === nodeId) || data?.nodes.find((n) => !n.parent_id) || null;
   const mentions = useMemo(() => (node ? findMentions(node.plain, terms) : []), [node?.plain, terms]);
 
-  useEffect(() => setSelection(null), [node?.id]);
+  useEffect(() => {
+    setSelection(null);
+    setPop(null);
+  }, [node?.id]);
+  const wearing = useMemo(() => (data && node ? wearingAt(data.nodes, data.wearing || [], node.id) : new Map()), [data, node]);
 
   if (!data) return <p className="muted">Loading story…</p>;
 
@@ -171,7 +178,8 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
       if (text.length > 1 && text.length <= 60 && !text.includes('\n')) selected = text;
     } else clicked = mentions.find((m) => start >= m.start && start <= m.end) || null;
   }
-  const word = selected || clicked?.term;
+  const popMention = pop && mentions.find((m) => pop.offset >= m.start && pop.offset <= m.end);
+  const word = selected || (!popMention && clicked?.term); // the tag window shows the same choices
 
   const tag = (term, entryId, groupId = null) => run(() => api.setStoryTerm(projectId, term, entryId, groupId)).then(() => setSelection(null));
 
@@ -211,10 +219,15 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
   }
 
   const tagged = [...new Set(mentions.filter((m) => m.entryIds.length === 1).map((m) => m.entryIds[0]))].map((id) => byId.get(id));
-  const outfits = [...new Map(mentions.filter((m) => m.groupId).map((m) => [m.groupId, m])).values()].map((m) => {
-    const e = byId.get(m.entryIds[0]);
-    return { e, g: e.groups.find((g) => g.id === m.groupId) };
-  });
+  // Outfits named in the text, plus what tagged characters are wearing from earlier choices.
+  const outfitPairs = [
+    ...mentions.filter((m) => m.groupId).map((m) => [m.entryIds[0], m.groupId]),
+    ...tagged.filter((e) => wearing.get(e.id)?.groupId).map((e) => [e.id, wearing.get(e.id).groupId]),
+  ];
+  const outfits = [...new Map(outfitPairs.map(([id, gid]) => [gid, id])).entries()]
+    .map(([gid, id]) => ({ e: byId.get(id), g: byId.get(id)?.groups.find((g) => g.id === gid) }))
+    .filter((o) => o.e && o.g);
+  const closePop = () => setPop(null);
 
   return (
     <div className="story-layout">
@@ -259,7 +272,41 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
           )}
         </div>
 
-        <StoryEditor key={node.id} content={node.content} terms={terms} onChange={edit} onSelect={(a, b) => setSelection([a, b])} />
+        <StoryEditor
+          key={node.id}
+          content={node.content}
+          terms={terms}
+          onChange={edit}
+          onSelect={(a, b) => setSelection([a, b])}
+          onClickText={(offset, at) => setPop({ offset, ...at })}
+        />
+        {popMention && (
+          <TagPopover
+            mention={popMention}
+            at={pop}
+            byId={byId}
+            wearing={wearing}
+            sectionTitle={(id) => data.nodes.find((n) => n.id === id)?.title || 'an earlier section'}
+            onClose={closePop}
+            onOpen={(id) => {
+              closePop();
+              onOpenEntry(id);
+            }}
+            onWear={(id, choice) => run(() => api.setWearing(node.id, id, choice))}
+            onAlways={(id) => {
+              closePop();
+              tag(popMention.term, id);
+            }}
+            onChangeTag={() => {
+              closePop();
+              setPicking(popMention.term);
+            }}
+            onUntag={() => {
+              closePop();
+              tag(popMention.term, null);
+            }}
+          />
+        )}
 
         {tagged.length > 0 && (
           <div className="story-cast" data-tour="cast">

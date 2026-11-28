@@ -147,6 +147,7 @@ export const api = {
   cardFromJson: (projectId, entryId, json) => call('cards:fromJson', projectId, entryId, json),
   projectJson: (projectId) => call('projects:json', projectId),
   createExampleProject: () => call('projects:createExample'),
+  setWearing: (nodeId, entryId, choice) => call('story:setWearing', nodeId, entryId, choice),
   updateImage: (id, patch) => call('images:update', id, patch),
   deleteImage: (id) => call('images:delete', id),
   reorderImages: (entryId, ids) => call('images:reorder', entryId, ids),

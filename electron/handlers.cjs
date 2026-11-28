@@ -83,6 +83,7 @@ function createHandlers({ store, settings, ai, notify = () => {} }) {
     'story:delete': (id) => store.deleteStoryNode(id),
     'story:reorder': (ids) => store.reorderStoryNodes(ids),
     'story:setTerm': (projectId, term, entryId, groupId) => store.setStoryTerm(projectId, term, entryId, groupId),
+    'story:setWearing': (nodeId, entryId, choice) => store.setWearing(nodeId, entryId, choice),
     'story:removeTerm': (projectId, term) => store.removeStoryTerm(projectId, term),
 
     'links:add': (fromId, toId, role) => store.addLink(fromId, toId, role),

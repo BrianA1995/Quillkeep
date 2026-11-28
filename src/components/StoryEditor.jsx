@@ -106,11 +106,11 @@ function Toolbar({ editor }) {
 
 // Rich text editor for one story section. Reports changes as (html, plain) and
 // the selection as offsets into the plain text, which is what name tagging uses.
-export default function StoryEditor({ content, terms, onChange, onSelect }) {
+export default function StoryEditor({ content, terms, onChange, onSelect, onClickText }) {
   const termsRef = useRef(terms);
   termsRef.current = terms;
-  const report = useRef({ onChange, onSelect });
-  report.current = { onChange, onSelect };
+  const report = useRef({ onChange, onSelect, onClickText });
+  report.current = { onChange, onSelect, onClickText };
 
   const editor = useEditor({
     extensions: [
@@ -123,7 +123,14 @@ export default function StoryEditor({ content, terms, onChange, onSelect }) {
     ],
     content: toHtml(content),
     parseOptions: { preserveWhitespace: 'full' }, // keep tabs typed with the Tab key
-    editorProps: { attributes: { class: 'story-text', spellcheck: 'true', 'aria-label': 'Story text' } },
+    editorProps: {
+      attributes: { class: 'story-text', spellcheck: 'true', 'aria-label': 'Story text' },
+      // A mouse click (not typing) on the text: where, for the tag window.
+      handleClick: (view, pos, event) => {
+        report.current.onClickText?.(offsetAt(flatten(view.state.doc).pos, pos), { x: event.clientX, y: event.clientY });
+        return false;
+      },
+    },
     onUpdate: ({ editor: ed }) => report.current.onChange(ed.getHTML(), flatten(ed.state.doc).text),
     onSelectionUpdate: ({ editor: ed }) => {
       const { from, to } = ed.state.selection;

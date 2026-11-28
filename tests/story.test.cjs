@@ -102,3 +102,30 @@ test('the walkthrough example project has cards, an outfit and a formatted story
   assert.ok(ch1.content.includes('<strong>Storm Oilskins</strong>') && ch1.plain.includes('Mira Holt pulled on'));
   lib.close();
 });
+
+test('an outfit chosen in one section carries on until a later section changes it', async () => {
+  const { lib, s, p, mk } = await setup();
+  const { wearingAt } = await import('../src/wearing.mjs');
+  const mira = mk('Mira');
+  const coat = s.createGroup(mira.id, 'Storm Oilskins');
+  const dress = s.createGroup(mira.id, 'Harbour Dress');
+  const story = s.createStoryNode({ projectId: p.id, title: 'Story' });
+  const ch1 = s.createStoryNode({ projectId: p.id, parentId: story.id, title: 'Ch 1' });
+  const ch2 = s.createStoryNode({ projectId: p.id, parentId: story.id, title: 'Ch 2' });
+  const ch3 = s.createStoryNode({ projectId: p.id, parentId: story.id, title: 'Ch 3' });
+  s.setWearing(ch1.id, mira.id, coat.id);
+  s.setWearing(ch3.id, mira.id, dress.id);
+  const at = (n) => wearingAt(s.storyData(p.id).nodes, s.storyData(p.id).wearing, n.id).get(mira.id);
+  assert.strictEqual(at(story), undefined);
+  assert.deepStrictEqual(at(ch1), { groupId: coat.id, fromId: ch1.id, here: true });
+  assert.deepStrictEqual(at(ch2), { groupId: coat.id, fromId: ch1.id, here: false });
+  assert.strictEqual(at(ch3).groupId, dress.id);
+  s.setWearing(ch2.id, mira.id, 'none');
+  assert.strictEqual(at(ch2).groupId, null);
+  s.setWearing(ch2.id, mira.id, 'inherit');
+  assert.strictEqual(at(ch2).groupId, coat.id);
+  assert.throws(() => s.setWearing(ch2.id, mira.id, s.createGroup(mk('Kael').id, 'Leathers').id), /another card/);
+  const json = require('../electron/card-json.cjs').projectJson(s, p.id);
+  assert.deepStrictEqual(json.story[0].sections[0].wearingFromHere, [{ card: 'Mira', wears: 'Storm Oilskins' }]);
+  lib.close();
+});

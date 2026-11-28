@@ -29,6 +29,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
   downloading Ollama models with progress in the background, loading a model now or when the app
   opens, and built-in setup steps for local models and API keys.
 - **Outfit tags** in the story: an outfit is tagged next to its character, and can be tagged by hand.
+- **What they're wearing, from here on**: click a tagged name in the story to open a small window
+  with the card's outfits (or variants, areas, shots). The choice applies from that section through
+  all following sections until changed, so outfits never need writing out or tagging each time.
+  Shown in "In this section" and included in the project JSON.
 - **First-run walkthrough** that moves through the app: projects, the Story / Story Cards tabs,
   categories, cards, a card's details, pictures and tools, the outline, formatting, name tags,
   export, the AI, Preferences and Help. On an empty library it creates a small example project.

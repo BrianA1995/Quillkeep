@@ -111,9 +111,15 @@ function cardToAction(store, id, json) {
 // A whole project as one JSON document (cards and story outline), for AI tools.
 function projectJson(store, projectId) {
   const project = store.getProject(projectId);
-  const { nodes } = store.storyData(projectId);
+  const { nodes, wearing, entries } = store.storyData(projectId);
   const kids = (id) => nodes.filter((n) => n.parent_id === id).sort((a, b) => a.sort_order - b.sort_order);
-  const tree = (n) => ({ title: n.title, text: n.plain || '', sections: kids(n.id).map(tree) });
+  // outfit choices made in a section (they carry on until a later section changes them)
+  const wornFrom = (n) =>
+    wearing.filter((w) => w.node_id === n.id).map((w) => {
+      const e = entries.find((x) => x.id === w.entry_id);
+      return { card: e?.name, wears: e?.groups.find((g) => g.id === w.group_id)?.name || null };
+    });
+  const tree = (n) => ({ title: n.title, text: n.plain || '', ...(wornFrom(n).length ? { wearingFromHere: wornFrom(n) } : {}), sections: kids(n.id).map(tree) });
   return {
     format: 'ai-story-telling/project@1',
     project: { name: project.name, description: project.description || '' },

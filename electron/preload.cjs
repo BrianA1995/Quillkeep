@@ -19,7 +19,7 @@ const CHANNELS = [
   'series:list', 'series:create', 'series:update', 'series:delete', 'series:reorderBooks', 'projects:importFromBook',
   'story:data', 'story:create', 'story:update', 'story:delete', 'story:reorder', 'story:setTerm', 'story:removeTerm',
   'ai:status', 'ai:ask', 'ai:apply', 'ai:fillFromImages', 'ai:pull', 'ai:load', 'ai:jobs',
-  'cards:json', 'cards:fromJson', 'projects:json', 'projects:createExample',
+  'cards:json', 'cards:fromJson', 'projects:json', 'projects:createExample', 'story:setWearing',
   'links:add', 'links:update', 'links:remove', 'links:candidates',
 ];
 
