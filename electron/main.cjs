@@ -487,6 +487,13 @@ function buildMenu() {
 }
 
 // ---------- Window ----------
+// The same picture the .exe shows while unpacking, kept up until the app is ready.
+function showSplash() {
+  const splash = new BrowserWindow({ width: 480, height: 280, frame: false, resizable: false, center: true, show: true, backgroundColor: '#efe4cc', title: 'Quillkeep' });
+  splash.loadFile(path.join(__dirname, '..', 'build', 'splash.bmp'));
+  return () => !splash.isDestroyed() && splash.destroy();
+}
+
 function createWindow() {
   const remote = settings.load().serverUrl;
   // Testing hook: save downloads (e.g. Word exports) to a folder without asking.
@@ -566,10 +573,13 @@ app.whenReady().then(async () => {
       return new Response('Not found', { status: 404 });
     }
   });
+  const closeSplash = showSplash();
   await openLibraryAtStartup();
   registerIpc();
   buildMenu();
   createWindow();
+  mainWindow.once('show', closeSplash);
+  setTimeout(closeSplash, 15000); // never leave it stuck if the page can't load
   const s = settings.load();
   // Load the local AI model in the background so the first answer is quick.
   if (s.aiEnabled && s.aiPreload && s.aiProvider === 'ollama' && !s.serverUrl) {

@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 
 ## [Unreleased]
 
+### Added
+- A start-up screen that appears while the program unpacks and loads.
+
 ### Changed
 - GitHub page: larger download button, Windows-only notice and a roadmap.
 
