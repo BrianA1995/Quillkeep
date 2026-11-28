@@ -52,7 +52,8 @@ test('shared actions, image upload and file serving work over HTTP', async (t) =
   const project = (await call('projects:create', { name: 'Web Saga' })).json.data;
   const entry = (await call('entries:create', { projectId: project.id, categoryId: 'cat-characters', name: 'Mira' })).json.data;
   const up = await req(`/api/upload?entryId=${entry.id}&name=${encodeURIComponent('front view.png')}`, { method: 'POST', body: PNG, type: 'application/octet-stream' });
-  assert.deepStrictEqual(up.json, { ok: true, data: { imported: 1, errors: [] } });
+  assert.deepStrictEqual(up.json, { ok: true, data: { imported: 1, errors: [], ids: up.json.data.ids } });
+  assert.strictEqual(up.json.data.ids.length, 1);
   const img = (await call('entries:get', entry.id)).json.data.images[0];
   assert.strictEqual(img.original_name, 'front view.png');
   const file = await req(`/files/${img.file_path}`);

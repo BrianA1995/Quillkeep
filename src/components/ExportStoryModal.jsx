@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { api } from '../api.js';
 import { Modal, useDialogs } from './Dialogs.jsx';
 
 // Choose what to export and how it should look, then save a Word document.
@@ -6,7 +7,7 @@ import { Modal, useDialogs } from './Dialogs.jsx';
 const SAVED = 'story-export-options';
 const DEFAULTS = { scope: 'story', titles: true, actPageBreaks: true, font: 'Georgia', spacing: 'onehalf', firstLineIndent: true };
 
-export default function ExportStoryModal({ nodes, currentId, projectName, onClose }) {
+export default function ExportStoryModal({ projectId, nodes, currentId, projectName, onClose }) {
   const dialogs = useDialogs();
   const [busy, setBusy] = useState(false);
   const [opts, setOpts] = useState(() => {
@@ -23,6 +24,21 @@ export default function ExportStoryModal({ nodes, currentId, projectName, onClos
   let story = current;
   while (story?.parent_id) story = byId.get(story.parent_id);
   const roots = nodes.filter((n) => !n.parent_id).sort((a, b) => a.sort_order - b.sort_order);
+
+  // The whole project (every card and the story) as one JSON file for AI tools.
+  async function saveJson() {
+    try {
+      const json = await api.projectJson(projectId);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(json, null, 2)], { type: 'application/json' }));
+      const a = Object.assign(document.createElement('a'), { href: url, download: `${projectName.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Project'}.json` });
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch (err) {
+      dialogs.error(err);
+    }
+  }
 
   async function save() {
     try {
@@ -59,6 +75,8 @@ export default function ExportStoryModal({ nodes, currentId, projectName, onClos
       onClose={onClose}
       footer={
         <>
+          <button className="btn" onClick={saveJson} title="Every card and the whole story in one file that AI tools can read">{'{ }'} Project as JSON</button>
+          <span className="grow" />
           <button className="btn" onClick={onClose}>Cancel</button>
           <button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : '⬇ Save .docx'}</button>
         </>

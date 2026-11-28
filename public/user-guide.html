@@ -5,18 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI Story Telling: User Guide</title>
 <style>
-  :root {
-    --bg: #efe4cf; --paper: #f8f0df; --text: #2f2117; --muted: #6f5b48; --accent: #8a2f22; --rule: #d6c2a0; --code: #eadcc2;
-  }
-  @media (prefers-color-scheme: dark) {
+  :root { --bg: #efe4cf; --paper: #f8f0df; --text: #2f2117; --muted: #6f5b48; --accent: #8a2f22; --rule: #d6c2a0; --code: #eadcc2; }
+  @media screen and (prefers-color-scheme: dark) {
     :root { --bg: #1d1712; --paper: #27201a; --text: #efe4d2; --muted: #b8a68f; --accent: #e0896f; --rule: #4a3c2e; --code: #352b22; }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.65 Georgia, "Book Antiqua", serif; }
-  .page { max-width: 860px; margin: 0 auto; padding: 32px 16px 80px; }
-  header { text-align: center; padding: 12px 0 20px; border-bottom: 1px solid var(--rule); margin-bottom: 20px; }
-  header h1 { font-variant: small-caps; letter-spacing: 0.04em; font-size: 2.2em; margin: 0; color: var(--accent); }
-  header p { color: var(--muted); margin: 6px 0 0; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 Georgia, "Book Antiqua", serif; }
+  .page { max-width: 880px; margin: 0 auto; padding: 32px 16px 80px; }
+  .cover { text-align: center; padding: 40px 0 28px; border-bottom: 1px solid var(--rule); margin-bottom: 24px; }
+  .cover h1 { font-variant: small-caps; letter-spacing: 0.04em; font-size: 2.6em; margin: 0; color: var(--accent); }
+  .cover p { color: var(--muted); margin: 8px 0 0; font-size: 1.1em; }
   nav { background: var(--paper); border: 1px solid var(--rule); border-radius: 12px; padding: 14px 22px; margin-bottom: 28px; }
   nav ol { margin: 6px 0; padding-left: 22px; columns: 2; column-gap: 32px; }
   nav a { color: var(--text); }
@@ -33,32 +31,50 @@
   table { border-collapse: collapse; width: 100%; margin: 10px 0; }
   th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
   th { color: var(--muted); font-weight: normal; font-variant: small-caps; }
+  figure { margin: 14px 0; }
+  figure img { width: 100%; border: 1px solid var(--rule); border-radius: 8px; display: block; }
+  figcaption { color: var(--muted); font-size: 0.88em; text-align: center; margin-top: 4px; font-style: italic; }
   @media (max-width: 640px) { nav ol { columns: 1; } section { padding: 4px 16px 16px; } }
+  @media print {
+    body { background: #fff; font-size: 11.5pt; }
+    .page { max-width: none; padding: 0; }
+    section, nav { border: none; background: none; padding: 0; margin: 0 0 10pt; }
+    section { break-before: page; }
+    figure, table, .tip, .steps > li { break-inside: avoid; }
+    h2, h3 { break-after: avoid; }
+    .cover { padding-top: 120pt; border: none; }
+    a { color: var(--accent); text-decoration: none; }
+  }
 </style>
 </head>
 <body>
 <div class="page">
-<header>
+<div class="cover">
   <h1>AI Story Telling</h1>
-  <p>User Guide · single-person version</p>
-</header>
+  <p>User Guide</p>
+  <p>Plan, write and export your stories, with an optional AI helper</p>
+</div>
 
 <nav>
   <strong>Contents</strong>
   <ol>
     <li><a href="#start">Getting started</a></li>
+    <li><a href="#tour">The walkthrough and Help</a></li>
     <li><a href="#projects">Projects and series</a></li>
     <li><a href="#cards">Story cards</a></li>
+    <li><a href="#pictures">Pictures and outfits</a></li>
     <li><a href="#writing">Writing your story</a></li>
     <li><a href="#tags">Name tags and outfits</a></li>
     <li><a href="#export">Exporting to Word</a></li>
-    <li><a href="#browser">Using it in a web browser</a></li>
     <li><a href="#ai">The AI helper</a></li>
+    <li><a href="#fill">Filling cards from pictures</a></li>
+    <li><a href="#json">Cards as JSON</a></li>
     <li><a href="#local">Tutorial: free AI on your computer</a></li>
     <li><a href="#keys">Tutorial: online AI with an API key</a></li>
-    <li><a href="#passwords">Passwords and privacy</a></li>
+    <li><a href="#browser">Using it in a web browser</a></li>
+    <li><a href="#privacy">Passwords and privacy</a></li>
     <li><a href="#data">Backups and moving computers</a></li>
-    <li><a href="#keys-table">Keyboard shortcuts</a></li>
+    <li><a href="#shortcuts">Keyboard shortcuts</a></li>
     <li><a href="#help">Troubleshooting</a></li>
   </ol>
 </nav>
@@ -67,102 +83,179 @@
   <h2>1. Getting started</h2>
   <ol class="steps">
     <li>Double-click <strong>AI Story Telling.exe</strong>. Nothing needs installing; you can keep the file anywhere, even on a USB stick. The first start takes a few seconds.</li>
-    <li>If Windows shows <em>“Windows protected your PC”</em>, click <strong>More info</strong> and then <strong>Run anyway</strong>. This appears because the app isn’t signed by a big publisher; it only needs to be done once.</li>
-    <li>A short <strong>tour</strong> shows you around the first time. You can see it again any time from <strong>Help → Show the Tour</strong> or <strong>Preferences → General</strong>.</li>
-    <li>Click <strong>＋ New Project</strong> to begin.</li>
+    <li>If Windows shows <em>“Windows protected your PC”</em>, click <strong>More info</strong> and then <strong>Run anyway</strong>. This appears because the app isn’t from a big publisher. It only happens once.</li>
+    <li>The <strong>walkthrough</strong> starts by itself the first time and shows you every part of the app (see the next section).</li>
+    <li>Click <strong>＋ New Project</strong> to begin your own story.</li>
   </ol>
-  <div class="tip">Everything you make is saved automatically as you type. There is no Save button to forget.</div>
+  <figure><img src="guide/home.jpg" alt="The home screen"><figcaption>The home screen: your projects, the Global Library, the AI switch and Preferences.</figcaption></figure>
+  <div class="tip">Everything saves automatically as you type. There is no Save button to forget.</div>
+</section>
+
+<section id="tour">
+  <h2>2. The walkthrough and Help</h2>
+  <p>The first time the app opens, a short walkthrough dims the screen and highlights each part in turn: projects, the two tabs inside a project, categories and cards, a card’s details and pictures, the outline, the formatting toolbar, name tags, exporting, the AI and Preferences. If your library is empty it creates a small <strong>example project</strong> (“Example: The Lantern Keeper”) so there is something to look at. You can keep it, change it, or delete it.</p>
+  <p>Use <strong>Next</strong> and <strong>Back</strong> (or the arrow keys), and <strong>Skip</strong> to leave at any time.</p>
+  <figure><img src="guide/tour.jpg" alt="The walkthrough highlighting the formatting toolbar"><figcaption>The walkthrough highlighting the formatting toolbar in the example project.</figcaption></figure>
+  <h3>The Help menu</h3>
+  <p>The <strong>Help</strong> menu at the top of the window (next to File) has:</p>
+  <ul>
+    <li><strong>Run the Walkthrough Again</strong>: see the walkthrough any time.</li>
+    <li><strong>User Guide (PDF)</strong>: opens this guide.</li>
+    <li><strong>Set Up the AI…</strong>: goes straight to the AI settings.</li>
+  </ul>
+  <p>Throughout the app, hover over any <strong>ⓘ</strong> for a short explanation.</p>
 </section>
 
 <section id="projects">
-  <h2>2. Projects and series</h2>
-  <p>Make one <strong>project</strong> for each book or story. A new project comes with categories (Characters, Races &amp; Species, World &amp; Locations, Items, Factions, Magic, Scenes and more). Switch off ones you don’t need, or build your own, with <strong>Categories</strong> at the top of the project.</p>
-  <p>A <strong>series</strong> keeps books together in order, like a trilogy. Click <strong>📚</strong> next to <em>Projects</em> in the sidebar, name it, then use <strong>＋</strong> on the series to add books. When you start a sequel, <strong>📥 Bring from another book</strong> copies characters and places from an earlier book (or shares them, so a change shows in both).</p>
-  <p>The <strong>Global Library</strong> holds cards used by every project: a world, a magic system, a recurring character.</p>
+  <h2>3. Projects and series</h2>
+  <p>Make one <strong>project</strong> for each book or story. Every project has two tabs:</p>
+  <ul>
+    <li><strong>📖 Story</strong>: where you write, in acts, chapters and scenes.</li>
+    <li><strong>🗂 Story Cards</strong>: a card for every character, place, item and idea in your world.</li>
+  </ul>
+  <p>A new project comes with categories: Characters, Races &amp; Species, Creatures, World &amp; Locations, Factions, Items, Magic, Technology, Vehicles, Scenes and Lore. Switch off ones you don’t need, or design your own, with <strong>🗂 Categories</strong> at the top of the project. <strong>✏️ Edit</strong> renames the project; <strong>🗑 Delete</strong> removes it.</p>
+  <p>A <strong>series</strong> keeps books together in order, like a trilogy. Click <strong>📚</strong> next to <em>Projects</em> in the sidebar, name it, then use <strong>＋</strong> on the series to add books. When you start a sequel, <strong>📥 Bring from another book</strong> copies characters and places from an earlier book, or shares them so a change shows in both.</p>
+  <p>The <strong>Global Library</strong> (in the sidebar) holds cards used by every project: a world, a magic system, a recurring character.</p>
 </section>
 
 <section id="cards">
-  <h2>3. Story cards</h2>
-  <p>Open <strong>Story Cards</strong> in a project and click <strong>＋ Add</strong> in any category. Each card has:</p>
+  <h2>4. Story cards</h2>
+  <p>In <strong>🗂 Story Cards</strong>, click a category to see only its cards, or <strong>✦ All</strong> for everything. <strong>＋ Add</strong> makes a new card; click a card to open it.</p>
+  <figure><img src="guide/cards.jpg" alt="Story cards"><figcaption>Story Cards: categories along the top, one card for everything in your world.</figcaption></figure>
+  <p>An open card puts its <strong>details</strong> first, with its pictures in a narrower panel on the left:</p>
   <ul>
-    <li>A <strong>profile</strong> with sections that fit the category (a character has Basics, Appearance, Personality, Background…). Fill in as much or as little as you like; <strong>＋ Add a detail</strong> and <strong>＋ Section</strong> add your own.</li>
-    <li><strong>Pictures.</strong> Drag images onto the card or click ＋. Label them (Front, Side, Close-up…) and pick a main image.</li>
-    <li><strong>Outfits</strong> for characters (Areas for places, Variants for items, Shots for scenes): separate sets of pictures, each with its own description.</li>
-    <li><strong>Connections</strong> to other cards (“uncle of”, “rules over”) and where the card appears in your story.</li>
+    <li><strong>Category</strong> and a <strong>one-line summary</strong> shown on the card.</li>
+    <li>A <strong>profile</strong> in sections that fit the category. A character has Overview, Basics, Appearance, Personality, Behaviour &amp; Voice, Background, Skills &amp; Abilities and Story Arc; a place has Look, Environment, Culture, History and so on. The bar beside each section shows how much is filled in. Fill in as much or as little as you like.</li>
+    <li><strong>＋ Add a detail</strong> adds your own field to a section; <strong>＋ Section</strong> adds a whole section of your own.</li>
+    <li><strong>Connections</strong> to other cards (“uncle of”, “rules over”) and the <strong>story sections</strong> where the card appears.</li>
+  </ul>
+  <figure><img src="guide/card.jpg" alt="A character card"><figcaption>A character card: pictures and outfits on the left, details on the right, tools at the top.</figcaption></figure>
+  <p>The buttons at the top of a card: <strong>✨ Fill from Pictures</strong> (when the AI is on, see section 10), <strong>{ } JSON</strong> (section 11), <strong>📋 Copy Profile</strong> (the whole card as text), <strong>🌐 Make Global</strong> (share it with every project) and <strong>🗑 Delete</strong>.</p>
+</section>
+
+<section id="pictures">
+  <h2>5. Pictures and outfits</h2>
+  <ul>
+    <li><strong>Add pictures</strong> by dragging them onto the card, or with the ＋ tile. Label each one (Front, Side, Close-up…) and pick the main picture with ★.</li>
+    <li><strong>See a picture full size</strong>: click the big picture, or double-click a thumbnail. Use the arrow keys to move between pictures and <kbd>Esc</kbd> to close.</li>
+    <li><strong>Resize the pictures panel</strong>: drag the thin bar between the pictures and the details. Double-click the bar to put it back. The size is remembered.</li>
+    <li><strong>Outfits</strong> (for characters; places have <em>Areas</em>, items <em>Variants</em>, scenes <em>Shots</em>): <strong>＋ New Outfit</strong> makes a separate set of pictures with its own description and “when it’s worn”. Click an outfit to see only its pictures, and drag pictures onto it to move them there.</li>
   </ul>
 </section>
 
 <section id="writing">
-  <h2>4. Writing your story</h2>
-  <p>Open <strong>Story</strong> in a project. The <strong>Outline</strong> on the left holds your story in drop-downs: click <strong>＋ Story</strong> to name it, then <strong>＋</strong> on any line to add an act inside it, a chapter inside the act, a scene inside the chapter. Use ↑ ↓ to reorder.</p>
-  <p>Click a line to write in it. The toolbar above the text gives you:</p>
+  <h2>6. Writing your story</h2>
+  <p>Open <strong>📖 Story</strong> in a project. The <strong>Outline</strong> on the left holds your story in drop-downs: click <strong>＋ Story</strong> to name it, then <strong>＋</strong> on any line to add an act inside it, a chapter inside the act, a scene inside the chapter. Use ↑ ↓ to reorder. Click a line to write in it.</p>
+  <figure><img src="guide/story.jpg" alt="The story editor"><figcaption>The outline, the formatting toolbar, tagged names, and “In this section” below the text.</figcaption></figure>
   <table>
-    <tr><th>Button</th><th>What it does</th></tr>
+    <tr><th>Toolbar</th><th>What it does</th></tr>
     <tr><td>Normal text / Heading / Subheading</td><td>Paragraph style</td></tr>
     <tr><td><strong>B</strong> <em>I</em> <u>U</u> <s>S</s></td><td>Bold, italic, underline, strikethrough</td></tr>
     <tr><td>•≡ &nbsp; 1≡</td><td>Bullet list, numbered list</td></tr>
-    <tr><td>⇥ &nbsp; ⇤</td><td>Indent / outdent. In a list this makes a sub-point. You can also press <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd>.</td></tr>
+    <tr><td>⇤ &nbsp; ⇥</td><td>Outdent / indent. In a list this makes a sub-point. <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> do the same; outside a list, <kbd>Tab</kbd> indents the line.</td></tr>
     <tr><td>❝</td><td>Quote (an indented passage, e.g. a letter or prophecy)</td></tr>
     <tr><td>◀ ≡ ▶ ☰</td><td>Align left, centre, right, justify</td></tr>
     <tr><td>↶ ↷ ⌫</td><td>Undo, redo, clear formatting</td></tr>
   </table>
+  <p>The word count for the section and the whole project is shown under the title.</p>
 </section>
 
 <section id="tags">
-  <h2>5. Name tags and outfits</h2>
-  <p>As you write, names of your cards are <strong>tagged automatically</strong> and underlined: full names, first or last names, and aliases. Click a tagged name to open its card. Below the text, <em>In this section</em> lists everyone and everything that appears.</p>
+  <h2>7. Name tags and outfits</h2>
+  <p>As you write, names of your cards are <strong>tagged automatically</strong> and underlined: full names, first or last names, and aliases. Click a tagged name to open its card. Below the text, <strong>In this section</strong> lists everyone and everything that appears.</p>
   <ul>
     <li><strong>Tag anything else</strong> (“the old man”, “the scout”): select the words and click <strong>🏷 Tag as…</strong>. It’s remembered for the whole story.</li>
-    <li><strong>A dotted underline</strong> means more than one card fits; click it and choose <strong>Always this one</strong>.</li>
+    <li><strong>A dotted underline</strong> means more than one card fits. Click it and choose <strong>Always this one</strong>.</li>
     <li><strong>Don’t tag this word</strong> stops a word being tagged (for example a character called Will).</li>
-    <li><strong>Outfits</strong> (purple, dashed underline) are tagged when their name is in the same paragraph as their character: “Kael pulled on his <em>Scout Leathers</em>”. To tag one yourself, choose <strong>Tag as…</strong>, the character, then the outfit.</li>
+    <li><strong>Outfits</strong> (purple, dashed underline) are tagged when their name is in the same paragraph as their character: “Kael pulled on his <em>Scout Leathers</em>”. To tag one yourself, use <strong>Tag as…</strong>, choose the character, then the outfit.</li>
   </ul>
 </section>
 
 <section id="export">
-  <h2>6. Exporting to Word</h2>
+  <h2>8. Exporting to Word</h2>
   <ol class="steps">
-    <li>In <strong>Story</strong>, click <strong>⬇ Export</strong> above the outline.</li>
+    <li>In <strong>📖 Story</strong>, click <strong>⬇ Export</strong> above the outline.</li>
     <li>Choose the whole story, just the section you’re in (with everything inside it), or every story in the project.</li>
-    <li>Choose the layout: act/chapter names as headings, each act on a new page, book-style indented paragraphs, font and line spacing (double spacing is the usual manuscript format).</li>
-    <li>Click <strong>Save .docx</strong> and choose where to save it.</li>
+    <li>Choose the layout: act, chapter and scene names as headings; each act on a new page; book-style indented paragraphs; font; line spacing (double spacing is the usual manuscript format).</li>
+    <li>Click <strong>⬇ Save .docx</strong> and choose where to save it.</li>
   </ol>
-  <p>The file opens in Microsoft Word, Google Docs and LibreOffice with all formatting kept: bold, italics, lists, quotes, alignment and tabs. Acts, chapters and scenes become real Word headings, so Word’s Navigation Pane and <em>References → Table of Contents</em> work straight away.</p>
-</section>
-
-<section id="browser">
-  <h2>7. Using it in a web browser</h2>
-  <p>Choose <strong>File → Open in Web Browser</strong> (or <strong>Preferences → Browser &amp; Sharing → Open in Browser</strong>) to use your library in Chrome, Edge or Firefox on <strong>this computer</strong>, for example on a second screen. It is the same library, so changes appear in both. Nothing is shared with other devices and no password is needed. It stops when you close the app.</p>
+  <figure><img src="guide/export.jpg" alt="The export window"><figcaption>Export to Word: what to export and how it should look.</figcaption></figure>
+  <p>The file opens in Microsoft Word, Google Docs and LibreOffice with its formatting kept: headings, bold, italics, underlining, lists, quotes, alignment and tabs. Acts, chapters and scenes become real Word headings, so Word’s Navigation Pane and <em>References → Table of Contents</em> work straight away. Your choices are remembered for next time.</p>
+  <p><strong>{ } Project as JSON</strong> in the same window saves every card and the whole story as one file that AI tools can read (see section 11).</p>
 </section>
 
 <section id="ai">
-  <h2>8. The AI helper (optional)</h2>
-  <p>The AI is <strong>off</strong> until you switch it on with the <strong>AI Assistant</strong> switch at the bottom of the sidebar. When it’s on, a panel appears in your projects.</p>
+  <h2>9. The AI helper (optional)</h2>
+  <p>The AI is <strong>off</strong> until you switch it on with the <strong>AI Assistant</strong> switch at the bottom of the sidebar. While it is off, nothing is ever sent anywhere. When it’s on, the assistant panel appears in your projects and ✨ buttons appear on cards.</p>
   <ul>
     <li><strong>Context:</strong> the AI can only see and change the cards you add to its context (the card you have open is added automatically). It never touches anything else.</li>
-    <li>Ask in plain words: “Create a grumpy dwarf blacksmith named Borin”, “Make Borin Kael’s uncle” (with both in context), “Fill in Kael’s fears”.</li>
-    <li><strong>Nothing is saved until you approve it.</strong> Every change is listed with a tick box; untick what you don’t want, then click <strong>Apply selected</strong>.</li>
+    <li>Ask in plain words: “Create a grumpy dwarf blacksmith named Borin”, “Make Borin Kael’s uncle” (with both in context), “Fill in Kael’s fears”, “How would Lyra react if Kael lied?”.</li>
+    <li><strong>You approve every change.</strong> Each suggested change is listed with a tick box; untick what you don’t want, then click <strong>Apply selected</strong>.</li>
   </ul>
-  <p>The AI needs a model to run. You can use a <a href="#local">free one on your own computer</a> or an <a href="#keys">online one with an API key</a>, and switch between them any time in <strong>Preferences → AI → Provider</strong>. The app remembers the settings for each one.</p>
+  <h3>AI settings</h3>
+  <p>Open <strong>Help → Set Up the AI…</strong> (or <strong>Preferences → AI</strong>):</p>
+  <figure><img src="guide/prefs-ai.jpg" alt="AI settings"><figcaption>Preferences → AI: the switches, where the AI runs, models, and built-in setup steps.</figcaption></figure>
+  <table>
+    <tr><th>Setting</th><th>What it does</th></tr>
+    <tr><td>AI Assistant on/off</td><td>The master switch (same as the sidebar switch).</td></tr>
+    <tr><td>Let me review every change before it is saved</td><td><strong>On by default.</strong> Turn it off to have the AI’s changes saved straight away.</td></tr>
+    <tr><td>Suggest card details when I add pictures</td><td><strong>Off by default.</strong> When on, adding pictures to a card makes the AI look at them and suggest details.</td></tr>
+    <tr><td>Where the AI runs</td><td><strong>💻 On this computer</strong> (free, private, with Ollama) or <strong>☁ Online</strong> (Claude, ChatGPT, Gemini or another service, with an API key). Switch any time: each keeps its own model and settings.</td></tr>
+    <tr><td>Model</td><td>Which model to use. Local models marked 👁 can look at pictures.</td></tr>
+    <tr><td>Local models</td><td>Download models and load them into memory, in the background. “Load it when the app opens” makes the first answer quick.</td></tr>
+  </table>
+</section>
+
+<section id="fill">
+  <h2>10. Filling cards from pictures</h2>
+  <p>With the AI on, open any card that has pictures (a character, creature, place, item, vehicle, anything) and click <strong>✨ Fill from Pictures</strong>. The AI looks at up to six of the card’s pictures and suggests:</p>
+  <ul>
+    <li>details for the card’s fields: looks, clothing, colours, materials, size, mood, setting…;</li>
+    <li>descriptions for its outfits, areas or variants, from the pictures in each;</li>
+    <li>a short description and tags for each picture (these become searchable).</li>
+  </ul>
+  <p>The AI is told what kind of card it is filling in and what to look for (a character’s face, build and clothing; a creature’s size, covering and natural weapons; a place’s architecture, climate and mood…). It only describes what it can see and never invents names or histories.</p>
+  <figure><img src="guide/fill.jpg" alt="Reviewing details suggested from pictures"><figcaption>Reviewing what the AI saw. Untick anything you don’t want, then Save selected.</figcaption></figure>
+  <div class="tip">Picture reading needs a model that can see: online models (Claude, GPT, Gemini) all can; for local models choose one marked 👁, such as <code>llama3.2-vision</code>, <code>gemma3</code> or <code>qwen2.5vl</code>.</div>
+  <p>With <strong>Suggest card details when I add pictures</strong> switched on, this happens by itself whenever you add pictures to a card.</p>
+</section>
+
+<section id="json">
+  <h2>11. Cards as JSON</h2>
+  <p>JSON is a simple text format that AI tools read and write easily. Click <strong>{ } JSON</strong> on any card to see the whole card (every field, including empty ones, its outfits and pictures) as JSON.</p>
+  <figure><img src="guide/json.jpg" alt="A card as JSON"><figcaption>A card as JSON, ready to copy into any AI tool.</figcaption></figure>
+  <ul>
+    <li><strong>📋 Copy</strong> or <strong>⬇ Save .json</strong> to use the card in another AI tool (such as a chat website).</li>
+    <li>Ask that tool to fill in the empty fields, paste its JSON back here (or edit it yourself), and click <strong>Check changes…</strong>. You see exactly what will change before anything is saved, just like AI suggestions. This works even with the AI switched off.</li>
+    <li>For a whole project, use <strong>⬇ Export → { } Project as JSON</strong>.</li>
+  </ul>
 </section>
 
 <section id="local">
-  <h2>9. Tutorial: free AI on your computer (Ollama)</h2>
+  <h2>12. Tutorial: free AI on your computer (Ollama)</h2>
   <p>Ollama runs AI models on your own computer: free, private and offline once a model is downloaded. A computer with 16 GB of memory (and ideally a graphics card) works best.</p>
   <ol class="steps">
-    <li>Download Ollama from <a href="https://ollama.com/download">ollama.com/download</a> and install it. It runs quietly in the background (look for the llama icon by the clock).</li>
-    <li>Open <strong>Command Prompt</strong> or <strong>PowerShell</strong> (press <kbd>Win</kbd>, type <em>powershell</em>, press Enter).</li>
-    <li>Download a model by typing <code>ollama pull llama3.1</code> and pressing Enter. It is about 5 GB; wait until it says <em>success</em>. Other good choices: <code>qwen2.5</code> and <code>gemma3</code>.</li>
-    <li>In AI Story Telling, open <strong>Preferences → AI</strong> and choose <strong>Ollama</strong> as the provider. Leave the address as <code>http://localhost:11434</code>.</li>
-    <li>Click <strong>↻ Check connection</strong>. It should say <em>● connected</em>, and the <strong>Model</strong> list shows what you downloaded. Pick one.</li>
+    <li>Download Ollama from <a href="https://ollama.com/download">ollama.com/download</a> and install it. It runs quietly in the background (a llama icon by the clock).</li>
+    <li>In AI Story Telling, open <strong>Help → Set Up the AI…</strong> and choose <strong>💻 On this computer (free)</strong>.</li>
+    <li>Click <strong>↻ Check connection</strong>. It should say <em>● connected</em>.</li>
+    <li>Under <strong>Local models</strong>, pick a model and click <strong>⬇ Download</strong>. A progress bar shows how it’s going. You can close Preferences and keep writing while it downloads. Good choices:
+      <ul>
+        <li><code>llama3.2-vision</code>: writing and pictures (about 8 GB)</li>
+        <li><code>gemma3</code>: writing and pictures, smaller (about 3 GB)</li>
+        <li><code>qwen2.5vl</code>: strong with pictures (about 6 GB)</li>
+        <li><code>llama3.1</code> or <code>qwen2.5</code>: writing only</li>
+      </ul>
+    </li>
+    <li>When it says <em>Downloaded</em>, choose it in <strong>Model</strong>.</li>
+    <li>Optional: click <strong>⚡ Load now</strong>, or switch on <strong>Load it when the app opens</strong>, so the model is ready in memory before your first question.</li>
     <li>Switch on the <strong>AI Assistant</strong> in the sidebar.</li>
   </ol>
-  <div class="tip">The first request after starting your computer is slower while the model loads into memory. Later ones are quicker.</div>
+  <div class="tip">A model stays loaded for 30 minutes after it was last used. The first request after that takes longer while it loads again.</div>
 </section>
 
 <section id="keys">
-  <h2>10. Tutorial: online AI with an API key</h2>
-  <p>Online models (Claude, ChatGPT, Gemini) are faster and usually better writers, but they need an <strong>API key</strong> (a long password that lets the app use your account) and the company charges a small amount per request. Only the cards you put in the AI’s context are sent.</p>
+  <h2>13. Tutorial: online AI with an API key</h2>
+  <p>Online models are faster and usually better writers, but they need an <strong>API key</strong> (a long password that lets the app use your account), and the company charges a small amount per request. Only the cards (and pictures) you give the AI are sent.</p>
   <h3>Anthropic (Claude)</h3>
   <ol class="steps">
     <li>Go to <a href="https://console.anthropic.com/settings/keys">console.anthropic.com</a> and sign up or sign in.</li>
@@ -182,26 +275,31 @@
   </ol>
   <h3>Then, in AI Story Telling</h3>
   <ol class="steps">
-    <li>Open <strong>Preferences → AI</strong> and choose the provider.</li>
-    <li>Paste the key into <strong>API key</strong> and click <strong>Save key</strong>. From then on it only shows as <em>Saved ••••1234</em>.</li>
-    <li>Click <strong>↻ Check connection</strong>, then pick a <strong>Model</strong> from the list (for Claude, the default is Claude Opus 5.5).</li>
+    <li>Open <strong>Help → Set Up the AI…</strong> and choose <strong>☁ Online (API key)</strong>.</li>
+    <li>Choose the <strong>Service</strong>, paste the key into <strong>API key</strong> and click <strong>Save key</strong>. From then on it only shows as <em>Saved ••••1234</em>.</li>
+    <li>Click <strong>↻ Check connection</strong>, then pick a <strong>Model</strong> (for Claude the default is Claude Opus 5.5).</li>
     <li>Switch on the <strong>AI Assistant</strong> in the sidebar.</li>
   </ol>
-  <p>To stop using a key, click <strong>Remove</strong> next to it. You can also delete the key on the company’s website at any time.</p>
+  <p>To switch back to your local model, just click <strong>💻 On this computer</strong>: your key and online model are remembered for next time. To stop using a key, click <strong>Remove</strong> next to it; you can also delete it on the company’s website.</p>
 </section>
 
-<section id="passwords">
-  <h2>11. Passwords and privacy</h2>
+<section id="browser">
+  <h2>14. Using it in a web browser</h2>
+  <p>Choose <strong>File → Open in Web Browser</strong> to use your library in Chrome, Edge or Firefox on <strong>this computer</strong>, for example on a second screen. It is the same library, so changes appear in both. Nothing is shared with other devices and no password is needed. It stops when you close the app. In the browser, Help is the <strong>❓ Help</strong> button at the top right.</p>
+</section>
+
+<section id="privacy">
+  <h2>15. Passwords and privacy</h2>
   <ul>
     <li><strong>This version has no passwords to set.</strong> It is for one person on one computer: nothing is shared and nothing can be reached from other devices. Your library is protected by your Windows account like your other documents.</li>
     <li><strong>API keys</strong> are encrypted with your Windows account before they are saved, and are never shown in full again.</li>
     <li>With the AI switched <strong>off</strong>, nothing is ever sent anywhere. With a local Ollama model, nothing leaves your computer either.</li>
-    <li>A separate <strong>network version</strong>, coming later, will let other devices at home use your library. That version has a sharing password, set in its Preferences.</li>
+    <li>A separate <strong>network version</strong>, coming later, will let other devices at home use your library, protected by a sharing password.</li>
   </ul>
 </section>
 
 <section id="data">
-  <h2>12. Backups and moving computers</h2>
+  <h2>16. Backups and moving computers</h2>
   <p>Your library is a normal folder, by default <code>Documents\AI Story Telling Library</code>. It holds <code>library.db</code> (all your writing and cards), your <code>images</code>, and <code>backups</code>.</p>
   <ul>
     <li><strong>Automatic backups:</strong> a copy of the database is made every time the app starts (the last 10 are kept).</li>
@@ -213,12 +311,12 @@
     <li>Close the app and copy <strong>AI Story Telling.exe</strong> and your <strong>AI Story Telling Library</strong> folder to the new computer (a USB stick works).</li>
     <li>Put the library folder in the new computer’s <strong>Documents</strong> folder, then double-click the app. It finds the library by itself.</li>
     <li>If you put the library somewhere else, choose <strong>Preferences → General → Change Location…</strong> and select it.</li>
-    <li>API keys are tied to the old computer’s Windows account, so enter them again in Preferences → AI.</li>
+    <li>API keys are tied to the old computer’s Windows account, so enter them again under Help → Set Up the AI…</li>
   </ol>
 </section>
 
-<section id="keys-table">
-  <h2>13. Keyboard shortcuts</h2>
+<section id="shortcuts">
+  <h2>17. Keyboard shortcuts</h2>
   <table>
     <tr><td><kbd>Ctrl</kbd>+<kbd>N</kbd></td><td>New project</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td><td>Preferences</td></tr>
@@ -228,17 +326,20 @@
     <tr><td><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>Indent / outdent (sub-points in lists)</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Undo / redo</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd></td><td>Zoom in / out / reset</td></tr>
+    <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>Esc</kbd></td><td>In the walkthrough or full-size pictures: back, next, close</td></tr>
   </table>
 </section>
 
 <section id="help">
-  <h2>14. Troubleshooting</h2>
+  <h2>18. Troubleshooting</h2>
   <h3>“This library is already open in another AI Story Telling window”</h3>
   <p>Only one copy of the app can use a library at a time. Close the other window (check the taskbar), then try again. If the app crashed, just start it again.</p>
   <h3>The AI says “not connected”</h3>
-  <p>For Ollama, make sure it is running (llama icon by the clock) and that you downloaded a model. For online providers, check the key in Preferences → AI and that your account has credit.</p>
+  <p>For Ollama, make sure it is running (llama icon by the clock) and that you downloaded a model. For online services, check the key under Help → Set Up the AI… and that your account has credit.</p>
+  <h3>“Fill from Pictures” gives nothing useful</h3>
+  <p>Check the model can see pictures (👁 for local models). Clear, well-lit pictures work best. Very large pictures are shrunk before sending; that’s normal.</p>
   <h3>I can’t find my export</h3>
-  <p>It is saved where you chose in the Save dialog, usually your <strong>Downloads</strong> or <strong>Documents</strong> folder.</p>
+  <p>It is saved where you chose in the Save window, usually your <strong>Downloads</strong> or <strong>Documents</strong> folder.</p>
   <h3>Something went wrong with my writing</h3>
   <p>Inside a section, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes recent changes. For bigger problems, the <code>backups</code> folder in your library has copies of the database from each time the app started.</p>
 </section>

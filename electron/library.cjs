@@ -30,8 +30,19 @@ function defaultImageTools() {
         ext: asJpeg ? '.jpg' : '.png',
       };
     },
+    // Pictures for AI models: at most 1280px on the long side, as JPEG.
+    shrinkForAi(buffer) {
+      const img = nativeImage.createFromBuffer(buffer);
+      if (img.isEmpty()) return null;
+      const { width, height } = img.getSize();
+      const scale = Math.min(1, 1280 / Math.max(width, height));
+      const out = scale < 1 ? img.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: 'good' }) : img;
+      return { data: out.toJPEG(85).toString('base64'), mediaType: 'image/jpeg' };
+    },
   };
 }
+
+const MEDIA_TYPES = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp' };
 
 function processAlive(pid) {
   try {
@@ -84,6 +95,20 @@ class Library {
   tools() {
     if (!this.imageTools) this.imageTools = defaultImageTools();
     return this.imageTools;
+  }
+
+  // A picture for an AI model: shrunk when the image tools can, otherwise the
+  // original (or its thumbnail when the original is too big to send).
+  imageForAi(fileRel, thumbRel) {
+    const buffer = fs.readFileSync(this.abs(fileRel));
+    const shrunk = this.tools().shrinkForAi?.(buffer);
+    if (shrunk) return shrunk;
+    const rel = buffer.length > 3.5 * 1048576 && thumbRel ? thumbRel : fileRel;
+    const mediaType = MEDIA_TYPES[path.extname(rel).toLowerCase()];
+    if (!mediaType) throw new Error(`The AI can't read this kind of picture (${path.extname(rel)})`);
+    const data = rel === fileRel ? buffer : fs.readFileSync(this.abs(rel));
+    if (data.length > 3.5 * 1048576) throw new Error('This picture is too large to send to the AI.');
+    return { data: data.toString('base64'), mediaType };
   }
 
   // Resolve a library-relative path, refusing anything outside the library.

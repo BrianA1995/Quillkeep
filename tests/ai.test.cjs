@@ -81,3 +81,67 @@ test('unapproved create also skips its links; partial field approval', async () 
   assert.strictEqual(s.listEntries({ projectId: p.id }).length, 3);
   lib.close();
 });
+
+test('cards round-trip through JSON; pasted JSON becomes reviewable changes', async () => {
+  const { lib, s, p, kael } = await setup();
+  s.setDetail(kael.id, 'personality', 'traits', ['Brave']);
+  const outfit = s.createGroup(kael.id, 'Scout Leathers');
+  const card = require('../electron/card-json.cjs').cardJson(s, kael.id);
+  assert.deepStrictEqual(card.fields.personality.traits, ['Brave']);
+  assert.strictEqual(card.fields.personality.fears, ''); // empty fields are listed too
+  assert.strictEqual(card.groups[0].name, 'Scout Leathers');
+
+  card.fields.personality.fears = 'Deep water';
+  card.fields.personality.traits = ['Brave']; // unchanged: not proposed
+  card.groups[0].description = 'Worn brown leather';
+  card.fields.nope = { x: 'y' };
+  const res = ai.proposalsFromJson(s, p.id, kael.id, JSON.stringify(card));
+  const update = res.proposals.find((x) => x.type === 'update');
+  assert.deepStrictEqual(update.changes.map((c) => c.field), ['fears']);
+  assert.ok(res.proposals.some((x) => x.type === 'group' && x.groupId === outfit.id));
+  assert.ok(res.rejected.some((r) => r.includes('nope.x')));
+  ai.apply(s, p.id, res.proposals, ai.selectAll(res.proposals));
+  const after = s.getEntry(kael.id);
+  assert.ok(after.details.some((d) => d.field_key === 'fears' && d.value === 'Deep water'));
+  assert.strictEqual(after.groups[0].description, 'Worn brown leather');
+  assert.strictEqual(ai.proposalsFromJson(s, p.id, kael.id, require('../electron/card-json.cjs').cardJson(s, kael.id)).proposals.length, 0);
+  assert.throws(() => ai.proposalsFromJson(s, p.id, kael.id, '{oops'), /valid JSON/);
+  lib.close();
+});
+
+test('filling a card from pictures sends the pictures and only touches that card', async () => {
+  const { lib, s, p, kael, borin } = await setup();
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'story-img-')), 'kael.png');
+  fs.writeFileSync(file, Buffer.from('89504e470d0a1a0a0000', 'hex'));
+  const { ids } = s.importImages(kael.id, [file]);
+  const providers = require('../electron/ai-providers.cjs');
+  const real = providers.chat;
+  let sent;
+  providers.chat = async (_settings, messages) => {
+    sent = messages;
+    return JSON.stringify({
+      reply: 'Filled in his looks.',
+      card: { fields: { appearance: { hair: 'Black, shaggy' } } },
+      images: [{ id: ids[0], description: 'A young scout in leathers', tags: ['scout', 'leather'] }, { id: 'someone-else', description: 'x' }],
+    });
+  };
+  try {
+    const res = await ai.fillFromImages(s, {}, { projectId: p.id, entryId: kael.id });
+    assert.strictEqual(sent[1].images.length, 1);
+    assert.ok(sent[0].content.includes('This card is a CHARACTER'));
+    assert.strictEqual(sent[1].images[0].mediaType, 'image/png');
+    assert.ok(sent[1].content.includes(ids[0]));
+    assert.ok(!JSON.stringify(sent).includes('Borin'));
+    assert.deepStrictEqual(res.proposals.map((x) => x.type), ['update', 'image']);
+    assert.strictEqual(res.rejected.length, 1);
+    ai.apply(s, p.id, res.proposals, ai.selectAll(res.proposals));
+    const img = s.getImage(ids[0]);
+    assert.strictEqual(img.ai_description, 'A young scout in leathers');
+    assert.deepStrictEqual(JSON.parse(img.ai_tags), ['scout', 'leather']);
+    assert.ok(s.getEntry(kael.id).details.some((d) => d.field_key === 'hair' && d.value === 'Black, shaggy'));
+    assert.strictEqual(s.getEntry(borin.id).details.length, 0);
+  } finally {
+    providers.chat = real;
+  }
+  lib.close();
+});

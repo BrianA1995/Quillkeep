@@ -4,50 +4,9 @@ import { HELP } from '../help.js';
 import { useDialogs } from './Dialogs.jsx';
 import EntryPickerModal from './EntryPickerModal.jsx';
 import InfoTip from './InfoTip.jsx';
+import ProposalList, { selectEverything, toSelection } from './ProposalList.jsx';
 
-function Proposal({ p, sel, setSel, disabled }) {
-  const isOn = (i) => sel?.has(i);
-  const flip = (i) => {
-    const n = new Set(sel);
-    n.has(i) ? n.delete(i) : n.add(i);
-    setSel(n);
-  };
-  const head =
-    p.type === 'create' ? <>✨ New {p.categoryIcon} <strong>{p.name}</strong> <span className="meta">in {p.categoryName}</span></>
-    : p.type === 'update' ? <>✎ Update {p.categoryIcon} <strong>{p.name}</strong></>
-    : <>🔗 <strong>{p.fromName}</strong> → <strong>{p.toName}</strong>{p.role && <span className="meta"> as {p.role}</span>}</>;
-  return (
-    <div className="proposal">
-      <label className="proposal-head">
-        <input type="checkbox" disabled={disabled} checked={isOn('all')} onChange={() => flip('all')} />
-        <span>{head}</span>
-      </label>
-      {p.type !== 'link' && isOn('all') && (
-        <div className="proposal-changes">
-          {p.type === 'create' && p.summary && <div className="change"><span className="meta">Summary:</span> {p.summary}</div>}
-          {p.type === 'update' && p.summary && (
-            <label className="change">
-              <input type="checkbox" disabled={disabled} checked={isOn('summary')} onChange={() => flip('summary')} />
-              <span><span className="meta">Summary:</span> {p.summary}</span>
-            </label>
-          )}
-          {p.changes.map((c, i) => (
-            <label key={i} className="change">
-              <input type="checkbox" disabled={disabled} checked={isOn(i)} onChange={() => flip(i)} />
-              <span>
-                <span className="meta">{c.sectionTitle} › {c.label}:</span>{' '}
-                {c.before ? <><s className="before">{c.before}</s> → </> : null}
-                {Array.isArray(c.value) ? c.value.join(', ') : c.value}
-              </span>
-            </label>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-export default function AiPanel({ projectId, openEntryId, onOpenEntry, onClose }) {
+export default function AiPanel({ projectId, openEntryId, onOpenEntry, onClose, reviewOn = true }) {
   const dialogs = useDialogs();
   const scopeKey = projectId || 'global';
   const [pinned, setPinned] = useState([]);
@@ -113,10 +72,9 @@ export default function AiPanel({ projectId, openEntryId, onOpenEntry, onClose }
     setBusy(true);
     try {
       const res = await api.aiAsk({ projectId, contextIds, notes, instruction, history });
-      const sel = Object.fromEntries(
-        res.proposals.map((p) => [p.id, new Set(['all', 'summary', ...(p.changes || []).map((_, i) => i)])])
-      );
-      setMessages((m) => [...m, { role: 'assistant', content: res.reply, proposals: res.proposals, rejected: res.rejected, sel, state: res.proposals.length ? 'pending' : 'done' }]);
+      const state = res.applied ? 'applied' : res.proposals.length ? 'pending' : 'done';
+      if (res.applied) setPinned((p) => [...new Set([...p, ...res.applied.created])]);
+      setMessages((m) => [...m, { role: 'assistant', content: res.reply, proposals: res.proposals, rejected: res.rejected, sel: selectEverything(res.proposals), state, created: res.applied?.created }]);
     } catch (err) {
       setMessages((m) => [...m, { role: 'assistant', error: err.message }]);
     } finally {
@@ -126,12 +84,7 @@ export default function AiPanel({ projectId, openEntryId, onOpenEntry, onClose }
 
   async function applyMsg(index) {
     const msg = messages[index];
-    const selection = {};
-    for (const p of msg.proposals) {
-      const s = msg.sel[p.id];
-      if (!s || !s.has('all')) continue;
-      selection[p.id] = [...s].filter((x) => x !== 'all');
-    }
+    const selection = toSelection(msg.proposals, msg.sel);
     try {
       const result = await api.aiApply(projectId, msg.proposals, selection);
       setPinned((p) => [...new Set([...p, ...result.created])]);
@@ -142,7 +95,7 @@ export default function AiPanel({ projectId, openEntryId, onOpenEntry, onClose }
     }
   }
 
-  const setSel = (index, pid, s) => setMessages((m) => m.map((x, i) => (i === index ? { ...x, sel: { ...x.sel, [pid]: s } } : x)));
+  const setSel = (index, sel) => setMessages((m) => m.map((x, i) => (i === index ? { ...x, sel } : x)));
 
   return (
     <aside className="ai-panel">
@@ -151,7 +104,7 @@ export default function AiPanel({ projectId, openEntryId, onOpenEntry, onClose }
         <button className="icon-btn" title="Hide panel (AI stays on)" onClick={onClose}>✕</button>
       </div>
       {status && !status.connected && (
-        <div className="ai-warning">AI not connected. Install and start Ollama, then pick a model in Preferences → AI.</div>
+        <div className="ai-warning">AI not connected: {(status.error || 'check Preferences → AI').replace(/\.$/, '')}. The User Guide (Help) shows how to set it up.</div>
       )}
 
       <div className="ai-section">
@@ -197,7 +150,7 @@ export default function AiPanel({ projectId, openEntryId, onOpenEntry, onClose }
               <li>“Fill in Kael’s fears and flaws.”</li>
               <li>“How would Lyra react if Kael lied to her?”</li>
             </ul>
-            <p className="meta">Nothing changes until you approve it.</p>
+            <p className="meta">{reviewOn ? 'Nothing changes until you approve it.' : 'Review is off: changes are saved straight away.'}</p>
           </div>
         )}
         {messages.map((m, i) => (
@@ -206,9 +159,7 @@ export default function AiPanel({ projectId, openEntryId, onOpenEntry, onClose }
             {m.rejected?.length > 0 && <div className="ai-rejected">🛡 {m.rejected.join(' ')}</div>}
             {m.proposals?.length > 0 && (
               <div className="proposals">
-                {m.proposals.map((p) => (
-                  <Proposal key={p.id} p={p} sel={m.sel[p.id]} setSel={(s) => setSel(i, p.id, s)} disabled={m.state !== 'pending'} />
-                ))}
+                <ProposalList proposals={m.proposals} sel={m.sel} onSel={(sel) => setSel(i, sel)} disabled={m.state !== 'pending'} />
                 {m.state === 'pending' ? (
                   <div className="row">
                     <button className="btn btn-primary btn-small" onClick={() => applyMsg(i)}>✓ Apply selected</button>

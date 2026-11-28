@@ -14,7 +14,7 @@ function formatSize(bytes) {
 
 // groupsConfig (from the category template) names the image sets:
 // Outfits for characters, Areas for places, Shots for scenes, Variants for items.
-export default function ImageGallery({ entry, groupsConfig, onChange }) {
+export default function ImageGallery({ entry, groupsConfig, onChange, onAdded }) {
   const dialogs = useDialogs();
   const images = entry.images;
   const groups = groupsConfig ? entry.groups : [];
@@ -46,6 +46,7 @@ export default function ImageGallery({ entry, groupsConfig, onChange }) {
   const ungroupedCount = images.filter((i) => !i.group_id).length;
 
   function report(result) {
+    if (result.ids?.length) setTimeout(() => onAdded?.(result.ids)); // after the gallery refreshes
     if (result.imported) dialogs.toast(`Added ${result.imported} image${result.imported === 1 ? '' : 's'}${group ? ` to “${group.name}”` : ''}`);
     if (result.errors?.length) dialogs.toast(`Skipped: ${result.errors.join('; ')}`, 'error');
   }
@@ -242,7 +243,7 @@ export default function ImageGallery({ entry, groupsConfig, onChange }) {
           {busy ? '…' : '＋'}
         </button>
       </div>
-      {visible.length > 1 && <p className="hint">Drag thumbnails to reorder. Double-click to view full screen.</p>}
+      {visible.length > 1 && <p className="hint">Click the picture (or double-click a thumbnail) to see it full size. Drag thumbnails to reorder, and drag the bar on the right to resize this panel.</p>}
 
       {selected && (
         <div className="image-editor" key={selected.id}>

@@ -8,6 +8,9 @@ import ProfileSections from './ProfileSections.jsx';
 import InfoTip from './InfoTip.jsx';
 import { HELP } from '../help.js';
 import { buildTerms, findMentions } from '../mentions.mjs';
+import { useSettings } from '../settingsContext.js';
+import AiReviewModal from './AiReviewModal.jsx';
+import CardJsonModal from './CardJsonModal.jsx';
 
 const LINK_TITLES = {
   scenes: ['In this scene', 'Characters, locations and items that appear in this scene.'],
@@ -36,10 +39,63 @@ function LinkCard({ link, onOpen, onRole, onRemove }) {
   );
 }
 
+// The pictures panel is narrow by default (the details matter most); drag the
+// handle beside it to resize. The width is remembered on this computer.
+const GALLERY_DEFAULT = 320;
+const GALLERY_KEY = 'card-gallery-width';
+const clampWidth = (w) => Math.round(Math.max(220, Math.min(w, window.innerWidth * 0.6)));
+
+function useGalleryWidth() {
+  const [width, setWidth] = useState(() => {
+    try {
+      return clampWidth(Number(localStorage.getItem(GALLERY_KEY)) || GALLERY_DEFAULT);
+    } catch {
+      return GALLERY_DEFAULT;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(GALLERY_KEY, String(width));
+    } catch {
+      /* convenience only */
+    }
+  }, [width]);
+  return [width, setWidth];
+}
+
+function startResize(e, startWidth, setWidth) {
+  e.preventDefault();
+  const startX = e.clientX;
+  const move = (ev) => setWidth(clampWidth(startWidth + ev.clientX - startX));
+  const up = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    document.body.classList.remove('resizing');
+  };
+  document.body.classList.add('resizing');
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+}
+
 export default function EntryDetail({ entryId, projectId, categories, projects, onBack, onOpenEntry, onChanged, version, onOpenStory }) {
   const dialogs = useDialogs();
   const [entry, setEntry] = useState(null);
   const [showLinkPicker, setShowLinkPicker] = useState(false);
+  const settings = useSettings();
+  const [galleryWidth, setGalleryWidth] = useGalleryWidth();
+  const [review, setReview] = useState(null); // { title, pending, busyText }
+  const [showJson, setShowJson] = useState(false);
+
+  const fillFromPictures = (imageIds) =>
+    setReview({
+      title: '✨ Fill in from pictures',
+      busyText: 'The AI is looking at the pictures… (this can take a minute with a model on your own computer)',
+      pending: api.aiFillFromImages({ projectId, entryId, imageIds }),
+    });
+  // AI suggestions: offer to fill in the card whenever pictures are added.
+  const onPicturesAdded = (ids) => {
+    if (settings.aiEnabled && settings.aiSuggestions && ids?.length) fillFromPictures(ids);
+  };
 
   const load = useCallback(() => api.getEntry(entryId).then(setEntry).catch(dialogs.error), [entryId, dialogs]);
   useEffect(() => {
@@ -171,7 +227,11 @@ export default function EntryDetail({ entryId, projectId, categories, projects, 
         ) : (
           <span className="pill">Project only</span>
         )}
-        <div className="header-actions">
+        <div className="header-actions" data-tour="card-actions">
+          {settings.aiEnabled && entry.images.length > 0 && (
+            <button className="btn" onClick={() => fillFromPictures()} title={HELP.fillFromPictures}>✨ Fill from Pictures</button>
+          )}
+          <button className="btn" onClick={() => setShowJson(true)} title={HELP.cardJson}>{'{ }'} JSON</button>
           <button className="btn" onClick={copyProfile} title={HELP.copyProfile}>📋 Copy Profile</button>
           {inProject && !entry.is_global && <button className="btn" onClick={makeGlobal} title={HELP.makeGlobal}>🌐 Make Global</button>}
           {inProject && entry.is_global && (
@@ -190,12 +250,20 @@ export default function EntryDetail({ entryId, projectId, categories, projects, 
         </div>
       </div>
 
-      <div className="entry-layout">
-        <div className="gallery-column">
-          <ImageGallery entry={entry} groupsConfig={template.groups} onChange={() => { load(); onChanged(); }} />
+      <div className="entry-layout" style={{ '--gallery-w': `${galleryWidth}px` }}>
+        <div className="gallery-column" data-tour="gallery">
+          <ImageGallery entry={entry} groupsConfig={template.groups} onAdded={onPicturesAdded} onChange={() => { load(); onChanged(); }} />
         </div>
+        <div
+          className="panel-resizer"
+          role="separator"
+          aria-orientation="vertical"
+          title="Drag to make the pictures bigger or smaller (double-click to reset)"
+          onPointerDown={(e) => startResize(e, galleryWidth, setGalleryWidth)}
+          onDoubleClick={() => setGalleryWidth(GALLERY_DEFAULT)}
+        />
 
-        <section className="entry-fields">
+        <section className="entry-fields" data-tour="profile">
           <div className="row top-fields">
             <label className="field">
               <span>Category <InfoTip text={HELP.category} /></span>
@@ -294,6 +362,27 @@ export default function EntryDetail({ entryId, projectId, categories, projects, 
           onLinked={() => {
             setShowLinkPicker(false);
             load();
+          }}
+        />
+      )}
+      {showJson && (
+        <CardJsonModal
+          entry={entry}
+          onClose={() => setShowJson(false)}
+          onReview={(text) => {
+            setShowJson(false);
+            setReview({ title: 'Changes from JSON', busyText: 'Checking…', pending: api.cardFromJson(projectId, entry.id, text) });
+          }}
+        />
+      )}
+      {review && (
+        <AiReviewModal
+          {...review}
+          projectId={projectId}
+          onClose={() => setReview(null)}
+          onApplied={() => {
+            load();
+            onChanged();
           }}
         />
       )}

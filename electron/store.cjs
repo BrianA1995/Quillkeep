@@ -602,6 +602,7 @@ function createStore(getLib) {
     if (groupId) requireRow('SELECT id FROM image_groups WHERE id = ? AND entry_id = ?', [groupId, entryId], 'Image group');
     const errors = [];
     const prepared = [];
+    const ids = [];
     for (const p of paths) {
       try {
         prepared.push(lib().importFile(p));
@@ -615,6 +616,7 @@ function createStore(getLib) {
         let primary = entry.primary_image_id;
         for (const meta of prepared) {
           const id = randomUUID();
+          ids.push(id);
           order += 1;
           db().run(
             `INSERT INTO images (id, entry_id, file_path, thumb_path, original_name, sha256, width, height, file_size, sort_order, created_at, group_id)
@@ -628,7 +630,7 @@ function createStore(getLib) {
         touchProject(entry.project_id);
       });
     }
-    return { imported: prepared.length, errors };
+    return { imported: prepared.length, errors, ids };
   }
 
   function updateImage(id, patch) {
@@ -678,6 +680,23 @@ function createStore(getLib) {
 
   function getImage(id) {
     return requireRow('SELECT * FROM images WHERE id = ?', [id], 'Image');
+  }
+
+  // A picture ready to send to an AI model: { data: base64, mediaType }.
+  function imageForAi(id) {
+    const img = getImage(id);
+    return lib().imageForAi(img.file_path, img.thumb_path);
+  }
+
+  // What the AI saw in a picture (searchable, and shown under the picture).
+  function describeImage(id, { description = '', tags = [], model = null } = {}) {
+    getImage(id);
+    db().tx(() =>
+      db().run('UPDATE images SET ai_description = ?, ai_tags = ?, ai_model = ?, ai_described_at = ? WHERE id = ?', [
+        String(description), JSON.stringify(tags.map(String)), model, now(), id,
+      ])
+    );
+    return getImage(id);
   }
 
   // ---------- Structured profile (sections & details) ----------
@@ -1102,7 +1121,7 @@ function createStore(getLib) {
     listCategories, createCategory, updateCategory, deleteCategory,
     listEntries, getEntry, createEntry, updateEntry, deleteEntry, reorderEntries,
     makeGlobal, copyEntry, linkGlobals, unlinkGlobal, availableGlobals,
-    importImages, updateImage, deleteImage, reorderImages, setPrimaryImage, getImage, attachThumbnail,
+    importImages, updateImage, deleteImage, reorderImages, setPrimaryImage, getImage, imageForAi, describeImage, attachThumbnail,
     addLink, updateLink, removeLink, linkCandidates,
     setDetail, addCustomField, renameDetail, removeDetail, addSection, renameSection, removeSection,
     createGroup, updateGroup, deleteGroup, reorderGroups, setImageGroup,

@@ -31,8 +31,15 @@ export default function Workspace({ projectId, projects, series = [], onProjects
     onEntryChange?.(entryId);
   }, [entryId, onEntryChange]);
   useEffect(() => {
-    if (openRequest) setEntryId(openRequest.id);
-  }, [openRequest]);
+    // open a card (AI panel), or a tab and card (walkthrough)
+    if (!openRequest || (openRequest.projectId !== undefined && openRequest.projectId !== projectId)) return;
+    if (openRequest.section) {
+      setSection(openRequest.section);
+      setCategoryId(null);
+    }
+    if (openRequest.storyNodeId) setStoryNodeId(openRequest.storyNodeId);
+    setEntryId(openRequest.id ?? null);
+  }, [openRequest, projectId]);
   useEffect(() => {
     if (dataVersion) setTick((t) => t + 1);
   }, [dataVersion]);
@@ -223,7 +230,7 @@ export default function Workspace({ projectId, projects, series = [], onProjects
       </header>
 
       {!isGlobal && (
-        <div className="section-switch">
+        <div className="section-switch" data-tour="tabs">
           <button className={section === 'story' ? 'active' : ''} onClick={() => setSection('story')}>📖 Story</button>
           <button className={section === 'cards' ? 'active' : ''} onClick={() => setSection('cards')}>🗂 Story Cards</button>
         </div>
@@ -240,7 +247,7 @@ export default function Workspace({ projectId, projects, series = [], onProjects
         />
       ) : (
         <>
-      <div className="tabs">
+      <div className="tabs" data-tour="categories">
         <button className={`tab ${categoryId === null ? 'active' : ''}`} onClick={() => setCategoryId(null)}>
           ✦ All
         </button>
@@ -296,7 +303,7 @@ export default function Workspace({ projectId, projects, series = [], onProjects
           </p>
         </div>
       ) : (
-        <div className="entry-grid">
+        <div className="entry-grid" data-tour="cards">
           {entries.map((e, i) => (
             <div key={e.id} className="entry-card" onClick={() => setEntryId(e.id)}>
               <div className="entry-cover">

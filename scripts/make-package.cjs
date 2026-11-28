@@ -20,7 +20,7 @@ fs.rmSync(folder, { recursive: true, force: true });
 fs.rmSync(zip, { force: true });
 fs.mkdirSync(folder);
 fs.copyFileSync(exe, path.join(folder, 'AI Story Telling.exe'));
-fs.copyFileSync(path.join(root, 'public', 'user-guide.html'), path.join(folder, 'User Guide.html'));
+fs.copyFileSync(path.join(root, 'public', 'user-guide.pdf'), path.join(folder, 'User Guide.pdf'));
 fs.writeFileSync(
   path.join(folder, 'Read Me First.txt'),
   [
@@ -31,9 +31,10 @@ fs.writeFileSync(
     'If Windows says "Windows protected your PC", click "More info" and then',
     '"Run anyway". This only happens the first time.',
     '',
-    'A short tour shows you around when it first opens. "User Guide.html" (also',
-    'in the app under Help > User Guide) explains everything step by step,',
-    'including exporting to Word and setting up the optional AI.',
+    'A walkthrough shows you around when it first opens (Help > Run the',
+    'Walkthrough Again shows it any time). "User Guide.pdf" (also in the app',
+    'under Help > User Guide) explains everything step by step, including',
+    'exporting to Word and setting up the optional AI.',
     '',
     'Your stories are saved in Documents\\AI Story Telling Library.',
     'To move to another computer, copy the program and that folder.',

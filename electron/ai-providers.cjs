@@ -1,5 +1,6 @@
-// AI providers. Each one turns the shared chat messages ({role: system|user|assistant})
-// into a JSON reply, and can list the models an account can use. Requests run in
+// AI providers. Each one turns the shared chat messages ({role: system|user|assistant},
+// optionally with images: [{data: base64, mediaType}]) into a JSON reply, and can
+// list the models an account can use. Requests run in
 // the desktop app's main process or on the server, so API keys never reach a browser.
 const Anthropic = require('@anthropic-ai/sdk');
 
@@ -47,7 +48,13 @@ function openAiStyle(base, key) {
   const headers = key ? { Authorization: `Bearer ${key}` } : {};
   return {
     async chat(model, messages) {
-      const res = await fetchJson(`${base}/chat/completions`, json({ model, messages, response_format: { type: 'json_object' } }, headers));
+      const msgs = messages.map(({ role, content, images }) => ({
+        role,
+        content: images?.length
+          ? [{ type: 'text', text: content }, ...images.map((i) => ({ type: 'image_url', image_url: { url: `data:${i.mediaType};base64,${i.data}` } }))]
+          : content,
+      }));
+      const res = await fetchJson(`${base}/chat/completions`, json({ model, messages: msgs, response_format: { type: 'json_object' } }, headers));
       return res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content;
     },
     async models() {
@@ -66,7 +73,8 @@ function client(settings) {
     const base = trimUrl(settings.aiUrl || PROVIDERS.ollama.defaultUrl);
     return {
       async chat(model, messages) {
-        const res = await fetchJson(`${base}/api/chat`, json({ model, messages, stream: false, format: 'json', options: { num_ctx: 16384 } }));
+        const msgs = messages.map(({ images, ...m }) => (images?.length ? { ...m, images: images.map((i) => i.data) } : m));
+        const res = await fetchJson(`${base}/api/chat`, json({ model, messages: msgs, stream: false, format: 'json', keep_alive: '30m', options: { num_ctx: 16384 } }));
         return res.message && res.message.content;
       },
       async models() {
@@ -87,7 +95,12 @@ function client(settings) {
             model,
             max_tokens: 16000,
             system,
-            messages: turns,
+            messages: turns.map(({ role, content, images }) => ({
+              role,
+              content: images?.length
+                ? [...images.map((i) => ({ type: 'image', source: { type: 'base64', media_type: i.mediaType, data: i.data } })), { type: 'text', text: content }]
+                : content,
+            })),
             output_config: { effort: 'medium' },
             // If Claude declines a request, Anthropic retries it on a suitable fallback model.
             betas: ['server-side-fallback-2026-07-01'],
@@ -125,7 +138,10 @@ function client(settings) {
           `${base}/models/${encodeURIComponent(model)}:generateContent`,
           json({
             systemInstruction: { parts: [{ text: system }] },
-            contents: turns.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+            contents: turns.map((m) => ({
+              role: m.role === 'assistant' ? 'model' : 'user',
+              parts: [...(m.images || []).map((i) => ({ inlineData: { mimeType: i.mediaType, data: i.data } })), { text: m.content }],
+            })),
             generationConfig: { responseMimeType: 'application/json' },
           }, headers)
         );
@@ -159,4 +175,59 @@ async function status(settings) {
   }
 }
 
-module.exports = { PROVIDERS, chat, status, modelFor };
+// ---------- Local models (Ollama): download and load in the background ----------
+// One job per model; the UI polls jobs() to show progress. Jobs live in this
+// process, so they keep going while the Preferences window is closed.
+const jobs = new Map(); // model -> { model, kind: 'download'|'load', state: 'running'|'done'|'error', percent, message }
+
+const ollamaBase = (settings) => trimUrl(settings.aiUrl || PROVIDERS.ollama.defaultUrl);
+
+function startJob(model, kind, work) {
+  const current = jobs.get(model);
+  if (current && current.state === 'running') return current;
+  const job = { model, kind, state: 'running', percent: 0, message: kind === 'download' ? 'Starting download…' : 'Loading into memory…' };
+  jobs.set(model, job);
+  work(job)
+    .then(() => Object.assign(job, { state: 'done', percent: 100, message: kind === 'download' ? 'Downloaded' : 'Loaded and ready' }))
+    .catch((err) => Object.assign(job, { state: 'error', message: err.message }));
+  return job;
+}
+
+// Download a model (`ollama pull`), reading Ollama's progress lines as they arrive.
+function pullModel(settings, model) {
+  if (!/^[\w.:/-]{1,120}$/.test(model || '')) throw new Error('Type a model name, e.g. llama3.2-vision');
+  return startJob(model, 'download', async (job) => {
+    let res;
+    try {
+      res = await fetch(`${ollamaBase(settings)}/api/pull`, json({ model, stream: true }));
+    } catch {
+      throw new Error('Ollama is not running. Install it from ollama.com and start it.');
+    }
+    if (!res.ok) throw new Error(`Ollama error ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    const decoder = new TextDecoder();
+    let buffer = '';
+    for await (const chunk of res.body) {
+      buffer += decoder.decode(chunk, { stream: true });
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop();
+      for (const line of lines.filter(Boolean)) {
+        const p = JSON.parse(line);
+        if (p.error) throw new Error(p.error);
+        if (p.total) job.percent = Math.floor(((p.completed || 0) / p.total) * 100);
+        job.message = p.status === 'success' ? 'Downloaded' : `${p.status}${p.total ? ` (${job.percent}%)` : ''}`;
+      }
+    }
+  });
+}
+
+// Load a model into memory so the first question is answered quickly.
+function loadModel(settings, model) {
+  if (!model) throw new Error('Choose a model first');
+  return startJob(model, 'load', async () => {
+    await fetchJson(`${ollamaBase(settings)}/api/generate`, json({ model, keep_alive: '30m' }), 600000);
+  });
+}
+
+const jobList = () => [...jobs.values()];
+
+module.exports = { PROVIDERS, chat, status, modelFor, pullModel, loadModel, jobList };

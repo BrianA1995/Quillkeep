@@ -8,6 +8,8 @@ import PreferencesModal from './components/PreferencesModal.jsx';
 import AiPanel from './components/AiPanel.jsx';
 import LoginView from './components/LoginView.jsx';
 import Tour from './components/Tour.jsx';
+import HelpMenu from './components/HelpMenu.jsx';
+import { SettingsContext } from './settingsContext.js';
 
 // theme null = leave the page's theme alone
 function useTheme(theme) {
@@ -65,6 +67,39 @@ function StoryApp({ onSignOut }) {
   };
 
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
+
+  // Walkthrough: show a project's tabs, a card and the story. Uses the example
+  // project (made the first time if the library has none), else the first project.
+  const tourProject = useRef(null);
+  const tourGo = useCallback(
+    async (place) => {
+      try {
+        if (place === 'home') return setView({ screen: 'home' });
+        const list = await api.listProjects();
+        let project = list.find((p) => p.id === tourProject.current) || list.find((p) => p.name.startsWith('Example:')) || list[0];
+        if (!project) {
+          project = await api.createExampleProject();
+          refresh();
+        }
+        tourProject.current = project.id;
+        const request = { projectId: project.id, section: place === 'story' ? 'story' : 'cards', id: null, n: Date.now() };
+        if (place === 'card') {
+          const entries = await api.listEntries({ projectId: project.id });
+          const people = entries.filter((e) => e.category_kind === 'characters');
+          request.id = (people.find((e) => e.primary_image_id) || people[0] || entries[0])?.id ?? null;
+        }
+        if (place === 'story') {
+          const { nodes } = await api.storyData(project.id);
+          request.storyNodeId = (nodes.find((n) => n.plain && nodes.every((m) => m.parent_id !== n.id)) || nodes[0])?.id;
+        }
+        setView({ screen: 'workspace', projectId: project.id });
+        setOpenRequest(request);
+      } catch (err) {
+        dialogs.error(err);
+      }
+    },
+    [refresh, dialogs]
+  );
   const loadInfo = useCallback(() => api.appInfo().then(setInfo).catch(dialogs.error), [dialogs]);
 
   useEffect(() => {
@@ -258,6 +293,7 @@ function StoryApp({ onSignOut }) {
       onEvent('menu:connectServer', () => handlers.current.connectServer()),
       onEvent('menu:shareWeb', () => handlers.current.shareWeb()),
       onEvent('menu:tour', () => handlers.current.showTour()),
+      onEvent('menu:aiSetup', () => setShowPrefs('ai')),
       onEvent('data:changed', () => handlers.current.dataChanged()),
     ];
     return () => offs.forEach((off) => off());
@@ -265,7 +301,10 @@ function StoryApp({ onSignOut }) {
 
   const current = view.screen === 'workspace' ? view.projectId ?? null : undefined;
 
+  const openGuide = () => Promise.resolve(api.openGuide()).catch(dialogs.error);
+
   return (
+    <SettingsContext.Provider value={info?.settings || {}}>
     <div className="app">
       <Sidebar
         projects={projects}
@@ -284,6 +323,16 @@ function StoryApp({ onSignOut }) {
         onToggleAi={toggleAi}
       />
       <main className="main">
+        {isWeb && ( // the desktop app has Help in its menu bar
+        <div className="topbar">
+          <HelpMenu
+            version={info?.version}
+            onTour={() => handlers.current.showTour()}
+            onGuide={openGuide}
+            onAiSetup={() => setShowPrefs('ai')}
+          />
+        </div>
+        )}
         {view.screen === 'home' ? (
           <HomeView
             projects={projects}
@@ -314,6 +363,7 @@ function StoryApp({ onSignOut }) {
           openEntryId={openEntryId}
           onOpenEntry={(id) => setOpenRequest({ id, n: Date.now() })}
           onClose={() => setAiOpen(false)}
+          reviewOn={info?.settings?.aiReview !== false}
         />
       )}
       {aiEnabled && view.screen === 'workspace' && !aiOpen && (
@@ -321,8 +371,10 @@ function StoryApp({ onSignOut }) {
       )}
       {touring && (
         <Tour
+          onGo={tourGo}
           onDone={() => {
             setTouring(false);
+            setOpenRequest(null);
             if (!info?.settings?.tourDone) api.setSettings({ tourDone: true }).then(loadInfo).catch(() => {});
           }}
         />
@@ -337,7 +389,8 @@ function StoryApp({ onSignOut }) {
           onSignOut={onSignOut}
           onShareWeb={shareWeb}
           onShowTour={() => handlers.current.showTour()}
-          onOpenGuide={() => Promise.resolve(api.openGuide()).catch(dialogs.error)}
+          onOpenGuide={openGuide}
+          initialTab={typeof showPrefs === 'string' ? showPrefs : 'general'}
           onClose={() => setShowPrefs(false)}
           onSettings={async (patch) => {
             try {
@@ -350,5 +403,6 @@ function StoryApp({ onSignOut }) {
         />
       )}
     </div>
+    </SettingsContext.Provider>
   );
 }

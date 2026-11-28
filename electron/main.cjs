@@ -15,7 +15,7 @@ const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 //   personal - one person on this computer: no passwords, no sharing
 //   network  - can share on the home network (with a password) and connect to a server
 //   full     - running from source: everything
-const EDITION = require('../package.json').edition || 'full';
+const EDITION = process.env.STORY_EDITION || require('../package.json').edition || 'full'; // STORY_EDITION: preview an edition in development
 const NETWORK = EDITION !== 'personal';
 const notInThisVersion = () => {
   throw new Error('Sharing is only in “AI Story Telling Network”.');
@@ -316,7 +316,24 @@ async function shareOnNetwork(password, { quiet = false } = {}) {
 
 // The user guide (dist/user-guide.html) in its own window; links open in the browser.
 let guideWindow = null;
-function openGuide() {
+// The User Guide opens as a PDF in the computer's PDF viewer. It is copied out
+// of the app first, since other programs can't read files inside the app.
+async function openGuide() {
+  const pdf = path.join(__dirname, '..', 'dist', 'user-guide.pdf');
+  if (fs.existsSync(pdf)) {
+    const copy = path.join(app.getPath('userData'), 'AI Story Telling - User Guide.pdf');
+    try {
+      fs.copyFileSync(pdf, copy);
+      const err = await shell.openPath(copy);
+      if (!err) return;
+    } catch {
+      /* fall back to the guide window below */
+    }
+  }
+  openGuideWindow();
+}
+
+function openGuideWindow() {
   if (guideWindow && !guideWindow.isDestroyed()) return guideWindow.focus();
   guideWindow = new BrowserWindow({ width: 980, height: 820, title: 'AI Story Telling: User Guide', autoHideMenuBar: true });
   guideWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -446,8 +463,9 @@ function buildMenu() {
     {
       label: 'Help',
       submenu: [
-        { label: 'Show the Tour', enabled: !remote, click: () => notify('menu:tour') },
-        { label: 'User Guide', click: openGuide },
+        { label: 'Run the Walkthrough Again', enabled: !remote, click: () => notify('menu:tour') },
+        { label: 'User Guide (PDF)', click: openGuide },
+        { label: 'Set Up the AI…', enabled: !remote, click: () => notify('menu:aiSetup') },
         { type: 'separator' },
         {
           label: 'About AI Story Telling',
@@ -549,6 +567,14 @@ app.whenReady().then(async () => {
   buildMenu();
   createWindow();
   const s = settings.load();
+  // Load the local AI model in the background so the first answer is quick.
+  if (s.aiEnabled && s.aiPreload && s.aiProvider === 'ollama' && !s.serverUrl) {
+    try {
+      ai.loadModel(s, s.aiModel);
+    } catch {
+      /* no model chosen yet */
+    }
+  }
   if (NETWORK && s.shareOnStart && s.sharePassword && !s.serverUrl) {
     shareOnNetwork(null, { quiet: true }).catch((err) => dialog.showErrorBox('Network sharing', `Sharing could not start: ${err.message}`));
   }

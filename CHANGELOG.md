@@ -6,8 +6,45 @@ Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 ## [Unreleased]
 
 ### Planned (next stage)
-- Local vision AI that writes descriptions and tags for each image (fills the `ai_*` image fields already in the database).
-- AI image descriptions passed to the assistant as context.
+- Network version package (sharing on the home network with a password).
+
+## [0.8.0] - 2026-11-28
+
+### Added
+- **Story formatting**: the story editor has a toolbar with headings, bold, italic, underline,
+  strikethrough, bullet and numbered lists (nested), Tab indents, quotes, alignment, undo/redo and
+  clear formatting. Name tags are still drawn while you write. Old plain-text sections open unchanged.
+- **Export to Word (.docx)** keeping all formatting; the outline becomes Word headings. Choose the
+  whole story, one section, or every story; act page breaks, book-style indents, font and spacing.
+- **Project as JSON**: every card and the whole story in one file for AI tools.
+- **Cards as JSON** (`{ } JSON` on a card): every field, outfit and picture; paste back edited JSON
+  to update the card after reviewing the changes. Works with the AI off.
+- **Fill from Pictures**: the AI looks at a card's pictures (any kind of card) and suggests field
+  details, outfit/area descriptions and picture descriptions and tags. The prompt tells the model
+  what kind of card it is and what to look for (characters, creatures, places, items, vehicles…).
+  Pictures are shrunk to 1280px before sending. Works with Ollama, Claude, OpenAI, Gemini and
+  OpenAI-compatible services.
+- AI settings: "review every change" (on by default), "suggest card details when I add pictures"
+  (off by default), an easy switch between local and online AI that remembers each one's model,
+  downloading Ollama models with progress in the background, loading a model now or when the app
+  opens, and built-in setup steps for local models and API keys.
+- **Outfit tags** in the story: an outfit is tagged next to its character, and can be tagged by hand.
+- **First-run walkthrough** that moves through the app: projects, the Story / Story Cards tabs,
+  categories, cards, a card's details, pictures and tools, the outline, formatting, name tags,
+  export, the AI, Preferences and Help. On an empty library it creates a small example project.
+  Help → Run the Walkthrough Again shows it any time.
+- **User Guide (PDF)** with screenshots, opened from Help → User Guide (PDF); Help → Set Up the AI….
+- Single-person (personal) edition: no passwords or sharing; `npm run package` builds it and a zip
+  with the program, the PDF guide and a read-me.
+- Open in Web Browser (this computer only), Preferences in tabs, in-app sharing groundwork for the
+  later network edition.
+
+### Changed
+- Card pages put the details first: the pictures panel is narrower by default and can be resized
+  by dragging the bar beside it (remembered); click a picture to see it full size.
+- The AI reads cards in the same JSON format (with every field listed), and can now also describe
+  pictures and outfits.
+- Applying AI or JSON changes no longer requires the AI switch (it only saves what you approved).
 
 ## [0.7.1] - 2026-11-27
 

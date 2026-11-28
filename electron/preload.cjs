@@ -18,11 +18,12 @@ const CHANNELS = [
   'entries:profile', 'entries:profileText',
   'series:list', 'series:create', 'series:update', 'series:delete', 'series:reorderBooks', 'projects:importFromBook',
   'story:data', 'story:create', 'story:update', 'story:delete', 'story:reorder', 'story:setTerm', 'story:removeTerm',
-  'ai:status', 'ai:ask', 'ai:apply',
+  'ai:status', 'ai:ask', 'ai:apply', 'ai:fillFromImages', 'ai:pull', 'ai:load', 'ai:jobs',
+  'cards:json', 'cards:fromJson', 'projects:json', 'projects:createExample',
   'links:add', 'links:update', 'links:remove', 'links:candidates',
 ];
 
-const EVENTS = ['menu:newProject', 'menu:preferences', 'menu:connectServer', 'menu:shareWeb', 'menu:tour', 'library:changed', 'settings:changed', 'data:changed'];
+const EVENTS = ['menu:newProject', 'menu:preferences', 'menu:connectServer', 'menu:shareWeb', 'menu:tour', 'menu:aiSetup', 'library:changed', 'settings:changed', 'data:changed'];
 
 contextBridge.exposeInMainWorld('storyApi', {
   invoke: (channel, ...args) => {

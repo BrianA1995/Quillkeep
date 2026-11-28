@@ -43,7 +43,7 @@ const LOOPBACK = ['127.0.0.1', 'localhost', '::1'];
 const decodeArg = (a) => (a && typeof a === 'object' && a.$undefined === true && Object.keys(a).length === 1 ? undefined : a);
 
 // Actions that only read; anything else changes the library.
-const READ_ONLY = /:(list|get|data|status|refOptions|availableGlobals|candidates|profile|profileText)$|^app:info$/;
+const READ_ONLY = /:(list|get|data|status|refOptions|availableGlobals|candidates|profile|profileText|jobs|json|fromJson)$|^app:info$/;
 
 // embedded: run inside the Windows app, sharing its open library, store and settings
 //   { store, library: () => Library, settings, onChange }

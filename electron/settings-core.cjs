@@ -13,6 +13,10 @@ const DEFAULTS = {
   aiUrl: 'http://localhost:11434', // Ollama or OpenAI-compatible address
   aiModel: 'llama3.1',
   aiKeys: {}, // provider -> API key (encrypted on disk where the host supports it)
+  aiProfiles: {}, // provider -> { model, url } remembered when switching providers
+  aiReview: true, // show every AI change for approval before saving it
+  aiSuggestions: false, // offer to fill a card in when pictures are added to it
+  aiPreload: false, // load the local model into memory when the app opens
   serverUrl: '', // desktop only: when set, the window shows the library on this server
   sharePassword: '', // network edition: password for sharing on the home network (encrypted on disk)
   shareOnStart: false, // network edition: start sharing when the app opens
@@ -34,6 +38,17 @@ function cleanPatch(patch = {}) {
   }
   if (typeof patch.shareOnStart === 'boolean') out.shareOnStart = patch.shareOnStart;
   if (typeof patch.tourDone === 'boolean') out.tourDone = patch.tourDone;
+  for (const k of ['aiReview', 'aiSuggestions', 'aiPreload']) if (typeof patch[k] === 'boolean') out[k] = patch[k];
+  if (patch.aiProfiles && typeof patch.aiProfiles === 'object') {
+    out.aiProfiles = {};
+    for (const [provider, p] of Object.entries(patch.aiProfiles)) {
+      if (!PROVIDERS[provider] || !p || typeof p !== 'object') continue;
+      out.aiProfiles[provider] = {
+        model: String(p.model || '').trim().slice(0, 200),
+        url: /^https?:\/\//.test(String(p.url || '')) ? String(p.url).trim() : '',
+      };
+    }
+  }
   if (patch.aiKeys && typeof patch.aiKeys === 'object') {
     out.aiKeys = {};
     for (const [provider, key] of Object.entries(patch.aiKeys)) {

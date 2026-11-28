@@ -66,7 +66,7 @@ function Toolbar({ editor }) {
   const chain = () => editor.chain().focus();
   const block = editor.isActive('heading', { level: 2 }) ? 'h2' : editor.isActive('heading', { level: 3 }) ? 'h3' : 'p';
   return (
-    <div className="editor-toolbar" role="toolbar" aria-label="Formatting">
+    <div className="editor-toolbar" data-tour="toolbar" role="toolbar" aria-label="Formatting">
       <select
         title="Paragraph style"
         value={block}

@@ -87,3 +87,18 @@ test('outfits are tagged with their character', async () => {
   assert.strictEqual(s.storyData(p.id).terms.find((t) => t.term === 'the old coat').group_id, null);
   lib.close();
 });
+
+test('the walkthrough example project has cards, an outfit and a formatted story', async () => {
+  const { createExampleProject } = require('../electron/example-project.cjs');
+  const lib = await Library.open(fs.mkdtempSync(path.join(os.tmpdir(), 'story-ex-')), { makeThumbnail: () => null });
+  const s = createStore(() => lib);
+  const p = createExampleProject(s);
+  const entries = s.listEntries({ projectId: p.id });
+  assert.strictEqual(entries.length, 4);
+  const mira = s.getEntry(entries.find((e) => e.name === 'Mira Holt').id);
+  assert.strictEqual(mira.groups[0].name, 'Storm Oilskins');
+  const { nodes } = s.storyData(p.id);
+  const ch1 = nodes.find((n) => n.title.startsWith('Chapter 1'));
+  assert.ok(ch1.content.includes('<strong>Storm Oilskins</strong>') && ch1.plain.includes('Mira Holt pulled on'));
+  lib.close();
+});

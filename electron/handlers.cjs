@@ -1,11 +1,22 @@
 // Every action the UI can ask for, by name. Shared by the desktop app (IPC)
 // and the web server (HTTP), which only add their own host-specific actions.
+const { cardJson, projectJson } = require('./card-json.cjs');
+const { createExampleProject } = require('./example-project.cjs');
+
 function createHandlers({ store, settings, ai, notify = () => {} }) {
   // AI assistant: refuses to run while switched off
   const aiOn = () => {
     const s = settings.load();
     if (!s.aiEnabled) throw new Error('The AI assistant is switched off');
     return s;
+  };
+  // With review switched off, AI changes are saved straight away.
+  const reviewOrApply = async (projectId, pending) => {
+    const res = await pending;
+    if (settings.load().aiReview !== false || !res.proposals.length) return res;
+    const applied = ai.apply(store, projectId, res.proposals, ai.selectAll(res.proposals));
+    notify('data:changed', applied);
+    return { ...res, applied };
   };
 
   return {
@@ -16,6 +27,7 @@ function createHandlers({ store, settings, ai, notify = () => {} }) {
     'projects:create': (data) => store.createProject(data),
     'projects:update': (id, data) => store.updateProject(id, data),
     'projects:delete': (id) => store.deleteProject(id),
+    'projects:createExample': () => createExampleProject(store),
     'projects:importFromBook': (target, source, ids, opts) => store.importFromBook(target, source, ids, opts),
 
     'series:list': () => store.listSeries(),
@@ -79,9 +91,16 @@ function createHandlers({ store, settings, ai, notify = () => {} }) {
     'links:candidates': (entryId, projectId) => store.linkCandidates(entryId, projectId),
 
     'ai:status': () => ai.status(settings.load()),
-    'ai:ask': (request) => ai.ask(store, aiOn(), request),
+    'ai:ask': (request) => reviewOrApply(request.projectId, ai.ask(store, aiOn(), request)),
+    'ai:fillFromImages': (request) => reviewOrApply(request.projectId, ai.fillFromImages(store, aiOn(), request)),
+    'ai:pull': (model) => ai.pullModel(settings.load(), model),
+    'ai:load': (model) => ai.loadModel(settings.load(), model),
+    'ai:jobs': () => ai.jobs(),
+    'cards:json': (id) => cardJson(store, id),
+    'cards:fromJson': (projectId, entryId, json) => ai.proposalsFromJson(store, projectId, entryId, json),
+    'projects:json': (projectId) => projectJson(store, projectId),
+    // Also applies changes from a pasted card JSON, so it works with the AI off.
     'ai:apply': (projectId, proposals, selection) => {
-      aiOn();
       const result = ai.apply(store, projectId, proposals, selection);
       notify('data:changed', result);
       return result;

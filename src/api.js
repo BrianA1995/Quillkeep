@@ -26,19 +26,20 @@ const encodeArgs = (args) => JSON.stringify(args.map((a) => (a === undefined ? {
 async function call(channel, ...args) {
   const res = bridge ? await bridge.invoke(channel, ...args) : await post(`api/call/${channel}`, encodeArgs(args));
   if (!res.ok) throw new Error(res.error);
-  if (isWeb && channel === 'ai:apply') emit('data:changed', res.data);
+  if (isWeb && (channel === 'ai:apply' || res.data?.applied)) emit('data:changed', res.data);
   return res.data;
 }
 
 // Add image files (from a picker or a drop) to an entry.
 async function addImageFiles(entryId, files, groupId) {
   if (bridge) return call('images:import', entryId, files.map((f) => bridge.pathForFile(f)).filter(Boolean), groupId);
-  const total = { imported: 0, errors: [] };
+  const total = { imported: 0, errors: [], ids: [] };
   for (const file of files) {
     const q = new URLSearchParams({ entryId, name: file.name, ...(groupId ? { groupId } : {}) });
     const res = await post(`api/upload?${q}`, file, 'application/octet-stream');
     if (res.ok) {
       total.imported += res.data.imported;
+      total.ids.push(...(res.data.ids || []));
       total.errors.push(...res.data.errors);
     } else total.errors.push(`${file.name}: ${res.error}`);
   }
@@ -58,7 +59,7 @@ export const api = {
   appInfo: () => call('app:info'),
   setSettings: (patch) => call('settings:set', patch),
   connectServer: (url) => call('desktop:connectServer', url),
-  openGuide: () => (bridge ? call('desktop:openGuide') : window.open('user-guide.html', '_blank', 'noopener')),
+  openGuide: () => (bridge ? call('desktop:openGuide') : window.open('user-guide.pdf', '_blank', 'noopener')),
   webStatus: () => call('desktop:webStatus'),
   openWeb: () => call('desktop:openWeb'),
   shareWeb: (password) => call('desktop:shareWeb', password || null),
@@ -138,6 +139,14 @@ export const api = {
   aiStatus: () => call('ai:status'),
   aiAsk: (request) => call('ai:ask', request),
   aiApply: (projectId, proposals, selection) => call('ai:apply', projectId, proposals, selection),
+  aiFillFromImages: (request) => call('ai:fillFromImages', request),
+  aiPull: (model) => call('ai:pull', model),
+  aiLoad: (model) => call('ai:load', model),
+  aiJobs: () => call('ai:jobs'),
+  cardJson: (id) => call('cards:json', id),
+  cardFromJson: (projectId, entryId, json) => call('cards:fromJson', projectId, entryId, json),
+  projectJson: (projectId) => call('projects:json', projectId),
+  createExampleProject: () => call('projects:createExample'),
   updateImage: (id, patch) => call('images:update', id, patch),
   deleteImage: (id) => call('images:delete', id),
   reorderImages: (entryId, ids) => call('images:reorder', entryId, ids),

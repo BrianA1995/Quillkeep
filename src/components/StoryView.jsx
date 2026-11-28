@@ -218,11 +218,11 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
 
   return (
     <div className="story-layout">
-      <nav className="story-tree">
+      <nav className="story-tree" data-tour="outline">
         <div className="story-tree-head">
           <strong>Outline <InfoTip text={HELP.storyOutline} /></strong>
           <button className="btn btn-small" onClick={() => addNode(null)}>＋ Story</button>
-          <button className="btn btn-small" title="Save as a Word document" onClick={() => setExporting(true)}>⬇ Export</button>
+          <button className="btn btn-small" data-tour="export" title="Save as a Word document" onClick={() => setExporting(true)}>⬇ Export</button>
         </div>
         {renderTree(null, 0)}
       </nav>
@@ -262,7 +262,7 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
         <StoryEditor key={node.id} content={node.content} terms={terms} onChange={edit} onSelect={(a, b) => setSelection([a, b])} />
 
         {tagged.length > 0 && (
-          <div className="story-cast">
+          <div className="story-cast" data-tour="cast">
             <span className="meta">In this section:</span>
             {tagged.map((e) => (
               <button key={e.id} className="cast-chip" onClick={() => onOpenEntry(e.id)} title={e.summary}>
@@ -294,7 +294,7 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
       </section>
 
       {exporting && (
-        <ExportStoryModal nodes={data.nodes} currentId={node.id} projectName={projectName} onClose={() => setExporting(false)} />
+        <ExportStoryModal projectId={projectId} nodes={data.nodes} currentId={node.id} projectName={projectName} onClose={() => setExporting(false)} />
       )}
       {picking && (
         <EntryPickerModal
