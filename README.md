@@ -6,7 +6,7 @@
   <a href="https://github.com/BrianA1995/Quillkeep/releases/download/v0.8.1/Quillkeep-Windows.zip"><img src="https://img.shields.io/badge/%E2%AC%87%20DOWNLOAD%20HERE-Windows-2ea44f?style=for-the-badge&logo=windows&logoColor=white&labelColor=1f7a37" alt="DOWNLOAD HERE" height="70"></a>
 </p>
 
-<p align="center">Version 0.8.1 pre-release · PDF user guide included · nothing to install</p>
+<p align="center"><strong>Windows 10 and 11 only</strong> · version 0.8.1 pre-release · PDF user guide included</p>
 
 Download the zip, extract it, and double-click **Quillkeep.exe**. Nothing to install. The PDF user guide is inside.
 
@@ -14,11 +14,30 @@ A Windows desktop app for building stories visually. Organize **projects** into 
 scenes and your own categories. Give every entry **multiple images** (front, side, close-up, outfits, day/night…)
 so the story can be shown from every angle. Anything can be made **global** so you can reuse it in every project.
 
-An optional, local AI writing assistant can help when you switch it on. A vision model that describes images is the next stage.
+An optional AI assistant, on your computer or online, can help when you switch it on.
+
+**Windows is the only version available today.** It is a pre-release, so it is not ready for production use:
+keep backups of your writing (**File → Back Up Library…**).
+
+## Roadmap
+
+**Available now (0.8.1 pre-release, Windows, single person)**
+- [x] Story cards with profiles, pictures, outfits and variants
+- [x] Story writing with formatting, automatic name tags and an outfit per tag
+- [x] Word export, first-run walkthrough and PDF user guide
+- [x] Optional AI assistant, including filling in cards from pictures
+
+**Next: getting to 1.0**
+- [ ] Test the pre-release and fix the problems found
+- [ ] New user guide screenshots showing the Quillkeep name
+- [ ] First full (production) release for Windows
+
+**Later**
+- [ ] Network version: share a library on your home network, protected by a password
 
 ## Features
 
-- Optional **AI assistant** (off by default) that only sees and changes the entries you put in its context, and saves nothing until you approve it
+- Optional **AI assistant** (off by default) that only sees and changes the entries you put in its context, and by default saves nothing until you approve it
 - A **Story** section with nested acts, chapters and scenes, where names are tagged to their cards as you write
 - **Series** of books (e.g. a trilogy), with "Bring from another book" to carry characters and places into a sequel
 - Projects with built-in and custom categories
@@ -39,7 +58,9 @@ An optional, local AI writing assistant can help when you switch it on. A vision
 
 See [CHANGELOG.md](CHANGELOG.md) for the full list of changes, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it is built.
 
-## Getting started
+## For developers
+
+Everything below is for running Quillkeep from its source code. You don’t need it to use the download.
 
 Requirements: [Node.js](https://nodejs.org/) 22.12 or newer, on Windows 10/11.
 
@@ -48,11 +69,11 @@ npm install        # install dependencies
 npm run dev        # run with live reload while developing
 npm start          # build the UI and run the app
 npm test           # run the data-layer tests
-npm run dist       # build a Windows installer into release\
+npm run package    # build the portable Windows .exe and zip into release\
 npm run web        # use it as a web app in your browser on this computer
 ```
 
-## Web app and home server
+## Web app and home server (from source, not part of the download)
 
 - **On this computer:** close the Windows app and run `npm run web`. It opens in your browser at
   `http://localhost:5180`, using the same library, and can't be reached from other machines.

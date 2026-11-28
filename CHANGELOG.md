@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 
 ## [Unreleased]
 
+### Changed
+- GitHub page: larger download button, Windows-only notice and a roadmap.
+
 ### Planned (next stage)
 - Network version package (sharing on the home network with a password).
 
