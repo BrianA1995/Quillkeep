@@ -29,6 +29,7 @@
       "electron/**/*",
       "server/**/*.cjs",
       "build/splash.bmp",
+      "build/icon.ico",
       "package.json"
     ],
     "win": {

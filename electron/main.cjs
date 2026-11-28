@@ -339,7 +339,7 @@ async function openGuide() {
 
 function openGuideWindow() {
   if (guideWindow && !guideWindow.isDestroyed()) return guideWindow.focus();
-  guideWindow = new BrowserWindow({ width: 980, height: 820, title: 'Quillkeep: User Guide', autoHideMenuBar: true });
+  guideWindow = new BrowserWindow({ icon: ICON, width: 980, height: 820, title: 'Quillkeep: User Guide', autoHideMenuBar: true });
   guideWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/.test(url)) shell.openExternal(url);
     return { action: 'deny' };
@@ -488,8 +488,10 @@ function buildMenu() {
 
 // ---------- Window ----------
 // The same picture the .exe shows while unpacking, kept up until the app is ready.
+const ICON = path.join(__dirname, '..', 'build', 'icon.ico'); // title bar and taskbar
+
 function showSplash() {
-  const splash = new BrowserWindow({ width: 480, height: 280, frame: false, resizable: false, center: true, show: true, backgroundColor: '#efe4cc', title: 'Quillkeep' });
+  const splash = new BrowserWindow({ icon: ICON, width: 480, height: 280, frame: false, resizable: false, center: true, show: true, backgroundColor: '#efe4cc', title: 'Quillkeep' });
   splash.on('page-title-updated', (e) => e.preventDefault()); // keep the app's name, not the file's
   splash.loadFile(path.join(__dirname, '..', 'build', 'splash.bmp'));
   return () => !splash.isDestroyed() && splash.destroy();
@@ -502,6 +504,7 @@ function createWindow() {
     session.defaultSession.on('will-download', (_e, item) => item.setSavePath(path.join(process.env.STORY_DOWNLOAD_DIR, item.getFilename())));
   }
   mainWindow = new BrowserWindow({
+    icon: ICON,
     width: 1440,
     height: 900,
     minWidth: 1000,
@@ -563,6 +566,8 @@ app.on('second-instance', () => {
     mainWindow.focus();
   }
 });
+
+app.setAppUserModelId('com.aistorytelling.app'); // the taskbar groups and pins it as one app
 
 app.whenReady().then(async () => {
   protocol.handle('storyimg', (request) => {
