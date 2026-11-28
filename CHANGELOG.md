@@ -7,6 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 
 ### Added
 - A start-up screen that appears while the program unpacks and loads.
+- A story book app icon.
 
 ### Changed
 - GitHub page: larger download button, Windows-only notice and a roadmap.
