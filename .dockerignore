@@ -7,3 +7,4 @@ demo-art
 .env
 .env.*
 *.log
+models

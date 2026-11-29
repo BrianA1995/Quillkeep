@@ -84,11 +84,21 @@ npm run web        # use it as a web app in your browser on this computer
 ## AI assistant (optional)
 
 1. Choose a provider in **Preferences → AI**:
-   - **Ollama** (free, private): install [Ollama](https://ollama.com/) and run `ollama pull llama3.1`.
+   - **On this computer** (free, private): get the engine once (below), then click **Download** on a model.
    - **Anthropic (Claude)**, **OpenAI** or **Google Gemini**: paste an API key from that company.
-   - Any **OpenAI-compatible** service (OpenRouter, LM Studio, …): enter its address and key.
+   - Any **OpenAI-compatible** service (OpenRouter, LM Studio, Ollama, …): enter its address and key.
 2. Flip the **AI Assistant** switch in the sidebar and pick a model.
 3. Open a project, add the entries you want it to work with to **Context**, and tell it what you want.
+
+### Models on this computer
+
+Quillkeep runs models with [llama.cpp](https://github.com/ggml-org/llama.cpp/releases)'s `llama-server`,
+which is not included. Download it once and unzip it into `models\llama.cpp\` (for an NVIDIA card, both
+Windows CUDA x64 zips: `llama-…` and `cudart-…`), or point Preferences → AI to your own copy.
+
+The `models` folder is in the project folder when run from source, and next to `Quillkeep.exe` in the
+download. It is ignored by Git. Each subfolder holding a `.gguf` file is a model; add its `mmproj` file
+so it can see pictures.
 
 ## Demo story
 

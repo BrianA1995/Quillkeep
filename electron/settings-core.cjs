@@ -9,9 +9,11 @@ const DEFAULTS = {
   theme: 'book', // 'book' (Old Book, default) | 'light' | 'dark' | 'system'
   gridSize: 'medium', // 'small' | 'medium' | 'large'
   aiEnabled: false, // AI assistant switch: nothing is ever sent while off
-  aiProvider: 'ollama', // see ai-providers.cjs
-  aiUrl: 'http://localhost:11434', // Ollama or OpenAI-compatible address
-  aiModel: 'llama3.1',
+  aiProvider: 'local', // see ai-providers.cjs
+  aiUrl: '', // OpenAI-compatible address
+  aiModel: '',
+  modelsDir: '', // local models folder ('' = the default); only set by the desktop app's folder picker
+  enginePath: '', // llama-server chosen by the user ('' = models/llama.cpp)
   aiKeys: {}, // provider -> API key (encrypted on disk where the host supports it)
   aiProfiles: {}, // provider -> { model, url } remembered when switching providers
   aiReview: true, // show every AI change for approval before saving it
@@ -81,6 +83,8 @@ function createSettings({ file, defaults = {}, secret = null }) {
     }
     cache = { ...DEFAULTS, ...defaults, ...stored };
     for (const [k, v] of Object.entries(defaults)) if (!cache[k]) cache[k] = v;
+    // Ollama was replaced by the built-in local models
+    if (cache.aiProvider === 'ollama') Object.assign(cache, { aiProvider: 'local', aiModel: '', aiUrl: '' });
     if (secret) {
       const open = (v) => {
         try {

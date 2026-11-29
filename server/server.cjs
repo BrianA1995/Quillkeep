@@ -17,6 +17,7 @@ const { createStore } = require('../electron/store.cjs');
 const { createSettings, publicSettings } = require('../electron/settings-core.cjs');
 const { createHandlers, runHandler } = require('../electron/handlers.cjs');
 const ai = require('../electron/ai.cjs');
+const localModels = require('../electron/local-models.cjs');
 const { version } = require('../package.json');
 
 const DIST = path.join(__dirname, '..', 'dist');
@@ -278,8 +279,10 @@ async function startServer({ dataDir, libraryDir = null, password, port = 8080, 
 module.exports = { startServer };
 
 if (require.main === module) {
+  const data = process.env.STORY_DATA || path.join(__dirname, '..', 'data');
+  localModels.setDefaultDir(process.env.STORY_MODELS || path.join(data, 'models'));
   startServer({
-    dataDir: process.env.STORY_DATA || path.join(__dirname, '..', 'data'),
+    dataDir: data,
     libraryDir: process.env.STORY_LIBRARY || null,
     password: process.env.STORY_PASSWORD,
     port: Number(process.env.PORT) || 8080,

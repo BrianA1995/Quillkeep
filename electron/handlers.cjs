@@ -2,6 +2,7 @@
 // and the web server (HTTP), which only add their own host-specific actions.
 const { cardJson, projectJson } = require('./card-json.cjs');
 const { createExampleProject } = require('./example-project.cjs');
+const { publicSettings } = require('./settings-core.cjs');
 
 function createHandlers({ store, settings, ai, notify = () => {} }) {
   // AI assistant: refuses to run while switched off
@@ -93,7 +94,16 @@ function createHandlers({ store, settings, ai, notify = () => {} }) {
     'ai:status': () => ai.status(settings.load()),
     'ai:ask': (request) => reviewOrApply(request.projectId, ai.ask(store, aiOn(), request)),
     'ai:fillFromImages': (request) => reviewOrApply(request.projectId, ai.fillFromImages(store, aiOn(), request)),
-    'ai:pull': (model) => ai.pullModel(settings.load(), model),
+    'ai:download': (model) =>
+      ai.download(settings.load(), model, () => {
+        // the first model downloaded becomes the one in use
+        const s = settings.load();
+        if (s.aiProvider === 'local' && !ai.scan(s).some((m) => m.id === s.aiModel)) {
+          settings.save({ aiModel: model });
+          notify('settings:changed', publicSettings(settings.load()));
+        }
+      }),
+    'ai:cancel': (model) => ai.cancelDownload(model),
     'ai:load': (model) => ai.loadModel(settings.load(), model),
     'ai:jobs': () => ai.jobs(),
     'cards:json': (id) => cardJson(store, id),

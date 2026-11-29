@@ -145,3 +145,28 @@ test('filling a card from pictures sends the pictures and only touches that card
   }
   lib.close();
 });
+
+test('chatting about pictures sends them as plain text and proposes nothing', async () => {
+  const { lib, s, p, kael } = await setup();
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'story-img-')), 'kael.png');
+  fs.writeFileSync(file, Buffer.from('89504e470d0a1a0a0000', 'hex'));
+  s.importImages(kael.id, [file]);
+  const providers = require('../electron/ai-providers.cjs');
+  const real = providers.chat;
+  let sent, options;
+  providers.chat = async (_settings, messages, opts) => {
+    sent = messages;
+    options = opts;
+    return 'A young scout.';
+  };
+  try {
+    const res = await ai.ask(s, {}, { projectId: p.id, contextIds: [kael.id], instruction: 'Describe it', withPictures: true });
+    assert.deepStrictEqual(res, { reply: 'A young scout.', proposals: [], rejected: [] });
+    assert.deepStrictEqual(options, { json: false });
+    assert.strictEqual(sent.at(-1).images.length, 1);
+    assert.ok(!JSON.stringify(sent).includes('Secret Villain'));
+  } finally {
+    providers.chat = real;
+  }
+  lib.close();
+});

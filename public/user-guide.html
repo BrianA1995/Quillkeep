@@ -209,7 +209,7 @@
     <tr><td>AI Assistant on/off</td><td>The master switch (same as the sidebar switch).</td></tr>
     <tr><td>Let me review every change before it is saved</td><td><strong>On by default.</strong> Turn it off to have the AI’s changes saved straight away.</td></tr>
     <tr><td>Suggest card details when I add pictures</td><td><strong>Off by default.</strong> When on, adding pictures to a card makes the AI look at them and suggest details.</td></tr>
-    <tr><td>Where the AI runs</td><td><strong>💻 On this computer</strong> (free, private, with Ollama) or <strong>☁ Online</strong> (Claude, ChatGPT, Gemini or another service, with an API key). Switch any time: each keeps its own model and settings.</td></tr>
+    <tr><td>Where the AI runs</td><td><strong>💻 On this computer</strong> (free and private) or <strong>☁ Online</strong> (Claude, ChatGPT, Gemini or another service, with an API key). Switch any time: each keeps its own model and settings.</td></tr>
     <tr><td>Model</td><td>Which model to use. Local models marked 👁 can look at pictures.</td></tr>
     <tr><td>Local models</td><td>Download models and load them into memory, in the background. “Load it when the app opens” makes the first answer quick.</td></tr>
   </table>
@@ -241,25 +241,23 @@
 </section>
 
 <section id="local">
-  <h2>12. Tutorial: free AI on your computer (Ollama)</h2>
-  <p>Ollama runs AI models on your own computer: free, private and offline once a model is downloaded. A computer with 16 GB of memory (and ideally a graphics card) works best.</p>
+  <h2>12. Tutorial: free AI on your computer</h2>
+  <p>AI models can run on your own computer: free, private and offline once downloaded. A graphics card with 8 GB or more of its own memory works best.</p>
   <ol class="steps">
-    <li>Download Ollama from <a href="https://ollama.com/download">ollama.com/download</a> and install it. It runs quietly in the background (a llama icon by the clock).</li>
-    <li>In Quillkeep, open <strong>Help → Set Up the AI…</strong> and choose <strong>💻 On this computer (free)</strong>.</li>
-    <li>Click <strong>↻ Check connection</strong>. It should say <em>● connected</em>.</li>
-    <li>Under <strong>Local models</strong>, pick a model and click <strong>⬇ Download</strong>. A progress bar shows how it’s going. You can close Preferences and keep writing while it downloads. Good choices:
+    <li>Get the engine, once. Download llama.cpp from <a href="https://github.com/ggml-org/llama.cpp/releases">github.com/ggml-org/llama.cpp/releases</a>. For an NVIDIA card take both Windows CUDA x64 zips (<code>llama-…</code> and <code>cudart-…</code>). Unzip them into a folder named <code>llama.cpp</code> inside your <code>models</code> folder, which sits next to Quillkeep.exe.</li>
+    <li>In Quillkeep, open <strong>Help → Set Up the AI…</strong> and choose <strong>💻 On this computer (free)</strong>. <strong>Engine</strong> should say found.</li>
+    <li>Under <strong>Models</strong>, click <strong>⬇ Download</strong>. Each model shows whether it is downloaded. You can close Preferences and keep writing while it downloads. The suggested ones:
       <ul>
-        <li><code>llama3.2-vision</code>: writing and pictures (about 8 GB)</li>
-        <li><code>gemma3</code>: writing and pictures, smaller (about 3 GB)</li>
-        <li><code>qwen2.5vl</code>: strong with pictures (about 6 GB)</li>
-        <li><code>llama3.1</code> or <code>qwen2.5</code>: writing only</li>
+        <li><strong>Qwen 3.5 9B</strong>: writing and pictures (about 6.6 GB)</li>
+        <li><strong>Qwen 3.5 9B Unrestricted</strong>: the same with its refusals removed (about 6.5 GB)</li>
+        <li><strong>Qwen 3.5 4B</strong>: smaller and quicker (about 3.4 GB)</li>
       </ul>
     </li>
-    <li>When it says <em>Downloaded</em>, choose it in <strong>Model</strong>.</li>
-    <li>Optional: click <strong>⚡ Load now</strong>, or switch on <strong>Load it when the app opens</strong>, so the model is ready in memory before your first question.</li>
+    <li>Click <strong>Use</strong> on the model you want. Your own <code>.gguf</code> models appear here too: give each its own folder inside <code>models</code>, with its <code>mmproj</code> file if it can see pictures.</li>
+    <li>Optional: click <strong>⚡ Load now</strong>, or switch on <strong>Load it when the app opens</strong>.</li>
     <li>Switch on the <strong>AI Assistant</strong> in the sidebar.</li>
   </ol>
-  <div class="tip">A model stays loaded for 30 minutes after it was last used. The first request after that takes longer while it loads again.</div>
+  <div class="tip">To talk about a card’s pictures, tick <strong>Chat about their pictures</strong> in the AI panel. No cards are changed while it is ticked.</div>
 </section>
 
 <section id="keys">
@@ -302,7 +300,7 @@
   <ul>
     <li><strong>This version has no passwords to set.</strong> It is for one person on one computer: nothing is shared and nothing can be reached from other devices. Your library is protected by your Windows account like your other documents.</li>
     <li><strong>API keys</strong> are encrypted with your Windows account before they are saved, and are never shown in full again.</li>
-    <li>With the AI switched <strong>off</strong>, nothing is ever sent anywhere. With a local Ollama model, nothing leaves your computer either.</li>
+    <li>With the AI switched <strong>off</strong>, nothing is ever sent anywhere. With a model on your own computer, nothing leaves your computer either.</li>
     <li>A separate <strong>network version</strong>, coming later, will let other devices at home use your library, protected by a sharing password.</li>
   </ul>
 </section>
@@ -344,7 +342,7 @@
   <h3>“This library is already open in another Quillkeep window”</h3>
   <p>Only one copy of the app can use a library at a time. Close the other window (check the taskbar), then try again. If the app crashed, just start it again.</p>
   <h3>The AI says “not connected”</h3>
-  <p>For Ollama, make sure it is running (llama icon by the clock) and that you downloaded a model. For online services, check the key under Help → Set Up the AI… and that your account has credit.</p>
+  <p>For a model on your computer, check that Preferences → AI shows the engine as found and a downloaded model in use. For online services, check the key under Help → Set Up the AI… and that your account has credit.</p>
   <h3>“Fill from Pictures” gives nothing useful</h3>
   <p>Check the model can see pictures (👁 for local models). Clear, well-lit pictures work best. Very large pictures are shrunk before sending; that’s normal.</p>
   <h3>I can’t find my export</h3>

@@ -946,6 +946,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .ai-jobs { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .ai-job { display: flex; flex-direction: column; gap: 3px; }
 .ai-job progress { width: 100%; height: 8px; accent-color: var(--accent); }
+.model-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.model-row { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-elev-2); }
+.model-row.active { border-color: var(--accent); }
+.model-row .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.model-row progress { width: 100%; height: 8px; margin-top: 6px; accent-color: var(--accent); }
+.model-state { font-size: 12px; font-weight: 600; white-space: nowrap; }
 details.tutorial { border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; margin-bottom: 8px; background: var(--bg-elev-2); }
 details.tutorial summary { cursor: pointer; font-weight: 600; }
 details.tutorial ol { margin: 8px 0 4px; padding-left: 20px; font-size: 14px; line-height: 1.55; }

@@ -6,6 +6,7 @@ const settings = require('./settings.cjs');
 const { Library, copyLibrary, IMAGE_EXTENSIONS, LIBRARY_ITEMS } = require('./library.cjs');
 const { createStore } = require('./store.cjs');
 const ai = require('./ai.cjs');
+const localModels = require('./local-models.cjs');
 const { createHandlers, runHandler } = require('./handlers.cjs');
 const os = require('os');
 const { startServer } = require('../server/server.cjs');
@@ -30,6 +31,8 @@ else {
   app.setPath('userData', require('fs').existsSync(old) ? old : path.join(app.getPath('appData'), 'Quillkeep'));
 }
 const SMOKE_SCREENSHOT = process.env.STORY_SMOKE_SCREENSHOT;
+// Local AI models: next to the .exe, or the project folder when run from source.
+if (app.isPackaged) localModels.setDefaultDir(path.join(process.env.PORTABLE_EXECUTABLE_DIR || app.getPath('userData'), 'models'));
 
 let mainWindow = null;
 let library = null;
@@ -205,6 +208,32 @@ function registerIpc() {
     'desktop:webStatus': () => webStatus(),
     'desktop:openGuide': () => openGuide(),
     'desktop:openWeb': () => openInBrowser(),
+    'desktop:openModelsDir': () => {
+      const dir = localModels.modelsDir(settings.load());
+      fs.mkdirSync(dir, { recursive: true });
+      return shell.openPath(dir);
+    },
+    'desktop:chooseModelsDir': async () => {
+      const pick = await dialog.showOpenDialog(mainWindow, {
+        title: 'Choose your AI models folder',
+        defaultPath: localModels.modelsDir(settings.load()),
+        properties: ['openDirectory', 'createDirectory'],
+      });
+      if (!pick.canceled) settings.save({ modelsDir: pick.filePaths[0] });
+      notify('settings:changed', settings.publicSettings(settings.load()));
+    },
+    'desktop:chooseEngine': async () => {
+      const pick = await dialog.showOpenDialog(mainWindow, {
+        title: 'Find llama-server.exe',
+        properties: ['openFile'],
+        filters: [{ name: 'llama-server', extensions: ['exe'] }],
+      });
+      if (!pick.canceled) {
+        if (path.basename(pick.filePaths[0]).toLowerCase() !== 'llama-server.exe') throw new Error('Choose the file named llama-server.exe.');
+        settings.save({ enginePath: pick.filePaths[0] });
+      }
+      notify('settings:changed', settings.publicSettings(settings.load()));
+    },
     'desktop:shareWeb': (password) => shareOnNetwork(password),
     'desktop:stopWeb': () => stopWeb(),
     'library:change': async () => {
@@ -588,7 +617,7 @@ app.whenReady().then(async () => {
   setTimeout(closeSplash, 15000); // never leave it stuck if the page can't load
   const s = settings.load();
   // Load the local AI model in the background so the first answer is quick.
-  if (s.aiEnabled && s.aiPreload && s.aiProvider === 'ollama' && !s.serverUrl) {
+  if (s.aiEnabled && s.aiPreload && s.aiProvider === 'local' && !s.serverUrl) {
     try {
       ai.loadModel(s, s.aiModel);
     } catch {
@@ -602,6 +631,7 @@ app.whenReady().then(async () => {
 
 // release the library lock however the app ends
 app.on('will-quit', () => {
+  localModels.stop();
   if (web) web.close();
   if (library) library.unlock();
 });

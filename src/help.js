@@ -54,13 +54,13 @@ export const HELP = {
   series:
     'Group books into a series (📚), like a trilogy. Add a book with ＋ on the series. In a book, “Bring from another book” carries characters, places and more over from earlier books.',
   aiProvider:
-    'Which AI writes for you. Ollama runs free on your own computer or server. Anthropic (Claude), OpenAI and Google Gemini need an API key from that company and charge per use.',
+    'Which online AI writes for you. Anthropic (Claude), OpenAI and Google Gemini need an API key from that company and charge per use.',
   aiKey: 'Stored on this computer, encrypted with your Windows account. It is never shown again in full.',
   aiKeyServer: 'Stored on your story server and used only from there; it is never sent back to the browser.',
   aiReview: 'On (recommended): every change the AI suggests is listed with tick boxes, and nothing is saved until you click Save. Off: the AI’s changes are saved straight away.',
   aiSuggestions: 'When on, adding pictures to a card makes the AI look at them and suggest how to fill in the card. When off, use ✨ Fill from Pictures on a card whenever you want.',
   aiPreload: 'Loads the model into memory in the background when the app opens, so the first answer comes quickly. Uses a few GB of memory while loaded.',
-  aiLocalModels: 'Models run by Ollama on this computer: free, private and offline. Downloads keep going in the background while you work. Models marked 👁 can look at pictures.',
+  aiLocalModels: 'Models that run on this computer: free, private and offline once downloaded. Every folder in your models folder that holds a .gguf file appears here. Models marked 👁 can look at pictures.',
   fillFromPictures: 'The AI looks at this card’s pictures and suggests what to fill in: looks, clothing, outfits, materials, mood… It knows what kind of card this is and only describes what it can see.',
   cardJson: 'Every field of this card as JSON, the format AI tools read and write. Copy it out, or paste back a filled-in version to update the card (you review the changes first).',
   webBrowser:

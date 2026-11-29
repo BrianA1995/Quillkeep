@@ -4,16 +4,6 @@ import { HELP } from '../help.js';
 import { AutoField } from './Fields.jsx';
 import InfoTip from './InfoTip.jsx';
 
-// Models that can look at pictures (needed for "Fill from Pictures").
-const SEES = /llava|vision|-vl|vl:|gemma3|minicpm-v|moondream|llama4|mistral-small3|bakllava|granite3\.2-vision/i;
-const SUGGESTED = [
-  ['llama3.2-vision', 'Llama 3.2 Vision: writing and pictures (8 GB)'],
-  ['gemma3', 'Gemma 3: writing and pictures, smaller (3 GB)'],
-  ['qwen2.5vl', 'Qwen 2.5 VL: strong with pictures (6 GB)'],
-  ['llama3.1', 'Llama 3.1: writing only (5 GB)'],
-  ['qwen2.5', 'Qwen 2.5: writing only (5 GB)'],
-];
-
 function Switch({ checked, onChange, children, help }) {
   return (
     <label className="row">
@@ -26,27 +16,61 @@ function Switch({ checked, onChange, children, help }) {
   );
 }
 
-// Preferences → AI: on/off, how changes are saved, local or online, provider,
-// API key, address and model, plus downloading and loading local models.
+const gb = (bytes) => `${(bytes / 1e9).toFixed(1)} GB`;
+
+// One model on this computer: downloaded (use it) or not yet (download it).
+function ModelRow({ model, inUse, job, onUse, onDownload, onCancel }) {
+  const downloading = job?.kind === 'download' && job.state === 'running';
+  const loading = job?.kind === 'load' && job.state === 'running';
+  return (
+    <div className={`model-row ${inUse ? 'active' : ''}`}>
+      <div className="grow">
+        <div className="row wrap">
+          <strong>{model.label}</strong>
+          <span className={`model-state ${model.downloaded ? 'ok' : 'meta'}`}>{model.downloaded ? '✓ Downloaded' : 'Not downloaded'}</span>
+        </div>
+        <div className="meta">
+          {model.vision ? '👁 Sees pictures' : 'Text only'} · {gb(model.size)}
+          {model.loaded ? ' · loaded' : ''}
+        </div>
+        {model.note && <div className="small-text muted">{model.note}</div>}
+        {downloading && <progress max="100" value={job.percent} />}
+        {(downloading || loading || job?.state === 'error') && <div className={`small-text ${job.state === 'error' ? 'bad' : ''}`}>{job.message}</div>}
+      </div>
+      {downloading ? (
+        <button className="btn btn-small" onClick={onCancel}>Stop</button>
+      ) : !model.downloaded ? (
+        <button className="btn btn-small" onClick={onDownload}>⬇ Download</button>
+      ) : inUse ? (
+        <span className="model-state ok">● In use</span>
+      ) : (
+        <button className="btn btn-small btn-primary" onClick={onUse}>Use</button>
+      )}
+    </div>
+  );
+}
+
+// Preferences → AI: on/off, how changes are saved, and either the models on
+// this computer or an online service with its key and model.
 export default function AiSettings({ settings, onSettings, onOpenGuide }) {
   const providers = settings.aiProviders || {};
   const provider = providers[settings.aiProvider] || {};
-  const local = settings.aiProvider === 'ollama';
+  const local = settings.aiProvider === 'local';
   const savedKey = settings.aiKeys?.[settings.aiProvider];
   const [keyDraft, setKeyDraft] = useState('');
   const [status, setStatus] = useState(null);
   const [jobs, setJobs] = useState([]);
-  const [pullName, setPullName] = useState(SUGGESTED[0][0]);
 
   const check = () => {
-    setStatus({ checking: true });
+    setStatus((s) => ({ ...s, checking: true }));
     api.aiStatus().then(setStatus).catch((err) => setStatus({ connected: false, models: [], error: err.message }));
   };
   useEffect(() => {
     setKeyDraft('');
+    setStatus(null);
     check();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settings.aiProvider, settings.aiUrl, savedKey]);
+  }, [settings.aiProvider, settings.aiUrl, settings.aiModel, settings.modelsDir, settings.enginePath, savedKey]);
 
   // Download/load progress, refreshed while something is running.
   const running = jobs.some((j) => j.state === 'running');
@@ -61,8 +85,8 @@ export default function AiSettings({ settings, onSettings, onOpenGuide }) {
       if (timer) clearInterval(timer);
     };
   }, [local, running]);
-  // a finished download shows up in the model list
-  const doneCount = jobs.filter((j) => j.state === 'done' && j.kind === 'download').length;
+  // a finished download or load changes the model list
+  const doneCount = jobs.filter((j) => j.state !== 'running').length;
   useEffect(() => {
     if (doneCount) check();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -80,10 +104,15 @@ export default function AiSettings({ settings, onSettings, onOpenGuide }) {
       ...(p.needsUrl ? { aiUrl: saved.url || p.defaultUrl } : {}),
     });
   };
-  const lastOnline = Object.keys(providers).find((k) => k !== 'ollama' && settings.aiProfiles?.[k]?.model) || 'anthropic';
+  const lastOnline = Object.keys(providers).find((k) => k !== 'local' && settings.aiProfiles?.[k]?.model) || 'anthropic';
   const saveKey = (value) => onSettings({ aiKeys: { [settings.aiProvider]: value } });
   const models = status?.models || [];
-  const run = (fn) => fn().then(() => api.aiJobs().then(setJobs)).catch((err) => setStatus((s) => ({ ...s, error: err.message })));
+  const fail = (err) => setStatus((s) => ({ ...s, error: err.message }));
+  const run = (fn) => fn().then(() => api.aiJobs().then(setJobs)).catch(fail);
+  const list = status?.local?.list || [];
+  const engine = status?.local?.engine;
+  const current = list.find((m) => m.id === settings.aiModel && m.downloaded);
+  const canPick = local && !isWeb; // folders and files can only be chosen in the desktop app
 
   return (
     <>
@@ -103,7 +132,7 @@ export default function AiSettings({ settings, onSettings, onOpenGuide }) {
       <section>
         <h3>Where the AI runs</h3>
         <div className="section-switch">
-          <button className={local ? 'active' : ''} onClick={() => choose('ollama')}>💻 On this computer (free)</button>
+          <button className={local ? 'active' : ''} onClick={() => choose('local')}>💻 On this computer (free)</button>
           <button className={!local ? 'active' : ''} onClick={() => choose(local ? lastOnline : settings.aiProvider)}>☁ Online (API key)</button>
         </div>
 
@@ -111,7 +140,7 @@ export default function AiSettings({ settings, onSettings, onOpenGuide }) {
           <label className="field">
             <span>Service <InfoTip text={HELP.aiProvider} /></span>
             <select value={settings.aiProvider} onChange={(e) => choose(e.target.value)}>
-              {Object.entries(providers).filter(([key]) => key !== 'ollama').map(([key, p]) => (
+              {Object.entries(providers).filter(([key]) => key !== 'local').map(([key, p]) => (
                 <option key={key} value={key}>{p.label}</option>
               ))}
             </select>
@@ -148,73 +177,98 @@ export default function AiSettings({ settings, onSettings, onOpenGuide }) {
           </div>
         )}
 
-        <label className="field">
-          <span>
-            Model{' '}
-            {status?.checking ? <span className="meta">checking…</span> : status && (status.connected ? <span className="ok">● connected</span> : <span className="bad">● not connected</span>)}
-          </span>
-          {models.length ? (
-            <select value={settings.aiModel} onChange={(e) => onSettings({ aiModel: e.target.value })}>
-              {!models.includes(settings.aiModel) && <option value={settings.aiModel}>{settings.aiModel || 'Choose a model…'}</option>}
-              {models.map((m) => (
-                <option key={m} value={m}>{local && SEES.test(m) ? `👁 ${m}` : m}</option>
-              ))}
-            </select>
-          ) : (
-            <AutoField value={settings.aiModel} placeholder="Model name" onSave={(aiModel) => onSettings({ aiModel })} />
-          )}
-        </label>
-        {status?.error && (
-          <p className="bad small-text">
-            {local && !status.connected ? 'Ollama isn’t running on this computer yet. Install it from ollama.com (see “How to set it up” below), then click Check connection.' : status.error}
+        {!local && (
+          <>
+            <label className="field">
+              <span>
+                Model{' '}
+                {status?.checking ? <span className="meta">checking…</span> : status && (status.connected ? <span className="ok">● connected</span> : <span className="bad">● not connected</span>)}
+              </span>
+              {models.length ? (
+                <select value={settings.aiModel} onChange={(e) => onSettings({ aiModel: e.target.value })}>
+                  {!models.includes(settings.aiModel) && <option value={settings.aiModel}>{settings.aiModel || 'Choose a model…'}</option>}
+                  {models.map((m) => <option key={m} value={m}>{m}</option>)}
+                </select>
+              ) : (
+                <AutoField value={settings.aiModel} placeholder="Model name" onSave={(aiModel) => onSettings({ aiModel })} />
+              )}
+            </label>
+            {status?.error && <p className="bad small-text">{status.error}</p>}
+            {provider.needsKey && (
+              <p className="muted small-text">Online: the cards (and pictures) you give the AI are sent to this company and billed to your account. Nothing else is sent.</p>
+            )}
+            <button className="btn btn-small" onClick={check}>↻ Check connection</button>
+          </>
+        )}
+        {local && (
+          <p className="small-text">
+            {!status?.local ? <span className="meta">checking…</span> : status.connected ? <span className="ok">● Ready: {current?.label}</span> : <span className="bad">● {status.error}</span>}
           </p>
         )}
-        {provider.needsKey && (
-          <p className="muted small-text">Online: the cards (and pictures) you give the AI are sent to this company and billed to your account. Nothing else is sent.</p>
-        )}
-        <button className="btn btn-small" onClick={check}>↻ Check connection</button>
       </section>
 
-      {local && (
-        <section>
-          <h3>Local models <InfoTip text={HELP.aiLocalModels} /></h3>
-          <div className="row wrap">
-            <select className="grow" value={SUGGESTED.some(([m]) => m === pullName) ? pullName : ''} onChange={(e) => setPullName(e.target.value)}>
-              {SUGGESTED.map(([m, label]) => <option key={m} value={m}>{label}</option>)}
-              <option value="">Another model…</option>
-            </select>
-            {!SUGGESTED.some(([m]) => m === pullName) && (
-              <input className="grow" value={pullName} placeholder="Model name from ollama.com/library" onChange={(e) => setPullName(e.target.value)} />
-            )}
-            <button className="btn btn-small" disabled={!pullName.trim()} onClick={() => run(() => api.aiPull(pullName.trim()))}>⬇ Download</button>
-          </div>
-          <div className="row wrap">
-            <button className="btn btn-small" disabled={!settings.aiModel} onClick={() => run(() => api.aiLoad(settings.aiModel))}>⚡ Load {settings.aiModel || 'model'} now</button>
-            <Switch checked={settings.aiPreload} onChange={(aiPreload) => onSettings({ aiPreload })} help={HELP.aiPreload}>Load it when the app opens</Switch>
-          </div>
-          {jobs.length > 0 && (
-            <div className="ai-jobs">
-              {jobs.map((j) => (
-                <div key={j.model} className="ai-job">
-                  <span className="small-text">{j.kind === 'download' ? '⬇' : '⚡'} <strong>{j.model}</strong>: <span className={j.state === 'error' ? 'bad' : j.state === 'done' ? 'ok' : ''}>{j.message}</span></span>
-                  {j.state === 'running' && j.kind === 'download' && <progress max="100" value={j.percent} />}
-                </div>
+      {local && status?.local && (
+        <>
+          <section>
+            <h3>Models <InfoTip text={HELP.aiLocalModels} /></h3>
+            <div className="model-list">
+              {list.map((m) => (
+                <ModelRow
+                  key={m.id}
+                  model={m}
+                  inUse={m.downloaded && m.id === settings.aiModel}
+                  job={jobs.find((j) => j.model === m.id)}
+                  onUse={() => onSettings({ aiModel: m.id })}
+                  onDownload={() => run(() => api.aiDownload(m.id))}
+                  onCancel={() => run(() => api.aiCancel(m.id))}
+                />
               ))}
-              {running && <p className="meta">Keeps going in the background: you can close this window and keep writing.</p>}
             </div>
-          )}
-        </section>
+            {running && <p className="meta">Keeps going in the background: you can close this window and keep writing.</p>}
+            <div className="field">
+              <span>Models folder</span>
+              <div className="path-box">{status.local.dir}</div>
+            </div>
+            <div className="row wrap">
+              {canPick && <button className="btn btn-small" onClick={() => api.openModelsDir().catch(fail)}>Open folder</button>}
+              {canPick && <button className="btn btn-small" onClick={() => api.chooseModelsDir().then(check).catch(fail)}>Change folder…</button>}
+              <button className="btn btn-small" onClick={check}>↻ Refresh list</button>
+            </div>
+            <div className="row wrap">
+              <button className="btn btn-small" disabled={!current || !engine} onClick={() => run(() => api.aiLoad(current.id))}>⚡ Load now</button>
+              <Switch checked={settings.aiPreload} onChange={(aiPreload) => onSettings({ aiPreload })} help={HELP.aiPreload}>Load it when the app opens</Switch>
+            </div>
+          </section>
+
+          <section>
+            <h3>Engine (llama-server)</h3>
+            {engine ? (
+              <>
+                <p className="small-text"><span className="ok">✓ Found</span></p>
+                <div className="path-box">{engine}</div>
+              </>
+            ) : (
+              <p className="small-text">
+                Not found. Download llama.cpp from <strong>github.com/ggml-org/llama.cpp/releases</strong> and unzip it into a folder named <strong>llama.cpp</strong> inside your models folder. For an NVIDIA card take both Windows CUDA x64 zips (llama and cudart).
+              </p>
+            )}
+            <div className="row wrap">
+              {canPick && <button className="btn btn-small" onClick={() => api.chooseEngine().then(check).catch(fail)}>Choose llama-server.exe…</button>}
+              {engine ? null : <button className="btn btn-small" onClick={check}>↻ Check again</button>}
+            </div>
+          </section>
+        </>
       )}
 
       <section>
         <h3>How to set it up</h3>
-        <details className="tutorial" open={!status?.connected && local}>
-          <summary>💻 Free AI on this computer (Ollama)</summary>
+        <details className="tutorial" open={!!status && !status.connected && local}>
+          <summary>💻 Free AI on this computer</summary>
           <ol>
-            <li>Download Ollama from <strong>ollama.com/download</strong> and install it. It runs quietly in the background.</li>
-            <li>Choose <strong>💻 On this computer</strong> above and click <strong>↻ Check connection</strong>. It should say connected.</li>
-            <li>Under <strong>Local models</strong>, pick a model and click <strong>⬇ Download</strong>. Models marked 👁 can also read pictures to fill in cards.</li>
-            <li>When it says <em>Downloaded</em>, choose it in <strong>Model</strong>, then switch the assistant on.</li>
+            <li>Choose <strong>💻 On this computer</strong> above.</li>
+            <li>Check that the <strong>Engine</strong> says found. If not, follow the instructions there (once only).</li>
+            <li>Under <strong>Models</strong>, click <strong>⬇ Download</strong> on one, or copy your own .gguf model into a new folder inside the models folder. Add its mmproj file too if it should see pictures.</li>
+            <li>Click <strong>Use</strong> on the model you want, then switch the assistant on.</li>
           </ol>
         </details>
         <details className="tutorial" open={!status?.connected && !local && !savedKey}>

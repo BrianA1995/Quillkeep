@@ -5,6 +5,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 
 ## [Unreleased]
 
+### Added
+- Local AI models run from a **models** folder with llama.cpp's `llama-server`; any `.gguf` model put there is listed.
+- Preferences → AI lists models as downloaded or not, with download buttons for three suggested ones
+  (including an unrestricted one), progress, stop and resume.
+- **Chat about their pictures** in the AI panel: a plain conversation about the pictures of the cards in context.
+
+### Changed
+- **Ollama is no longer built in.** Ollama users can connect through the OpenAI-compatible service
+  (`http://localhost:11434/v1`).
+
 ### Planned (next stage)
 - Network version package (sharing on the home network with a password).
 

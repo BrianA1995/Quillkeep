@@ -13,6 +13,7 @@ export default function AiPanel({ projectId, openEntryId, onOpenEntry, onClose, 
   const [follow, setFollow] = useState(true);
   const [names, setNames] = useState({});
   const [notes, setNotes] = useState('');
+  const [withPictures, setWithPictures] = useState(false);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -30,6 +31,7 @@ export default function AiPanel({ projectId, openEntryId, onOpenEntry, onClose, 
       const saved = JSON.parse(localStorage.getItem(`ai-${scopeKey}`) || '{}');
       setPinned(saved.pinned || []);
       setNotes(saved.notes || '');
+      setWithPictures(!!saved.withPictures);
     } catch {
       setPinned([]);
       setNotes('');
@@ -38,11 +40,11 @@ export default function AiPanel({ projectId, openEntryId, onOpenEntry, onClose, 
   }, [scopeKey]);
   useEffect(() => {
     try {
-      localStorage.setItem(`ai-${scopeKey}`, JSON.stringify({ pinned, notes }));
+      localStorage.setItem(`ai-${scopeKey}`, JSON.stringify({ pinned, notes, withPictures }));
     } catch {
       /* convenience only */
     }
-  }, [scopeKey, pinned, notes]);
+  }, [scopeKey, pinned, notes, withPictures]);
 
   const contextIds = useMemo(() => {
     const ids = [...pinned];
@@ -71,7 +73,7 @@ export default function AiPanel({ projectId, openEntryId, onOpenEntry, onClose, 
     setInput('');
     setBusy(true);
     try {
-      const res = await api.aiAsk({ projectId, contextIds, notes, instruction, history });
+      const res = await api.aiAsk({ projectId, contextIds, notes, instruction, history, withPictures });
       const state = res.applied ? 'applied' : res.proposals.length ? 'pending' : 'done';
       if (res.applied) setPinned((p) => [...new Set([...p, ...res.applied.created])]);
       setMessages((m) => [...m, { role: 'assistant', content: res.reply, proposals: res.proposals, rejected: res.rejected, sel: selectEverything(res.proposals), state, created: res.applied?.created }]);
@@ -133,6 +135,10 @@ export default function AiPanel({ projectId, openEntryId, onOpenEntry, onClose, 
             <input type="checkbox" style={{ width: 'auto' }} checked={follow} onChange={(e) => setFollow(e.target.checked)} />
             Include the open entry
           </label>
+          <label className="row meta" title="A plain chat about up to 6 pictures from the cards above; no cards are changed while this is ticked. Needs a model that can see pictures. With an online AI, the pictures are sent to that company.">
+            <input type="checkbox" style={{ width: 'auto' }} checked={withPictures} onChange={(e) => setWithPictures(e.target.checked)} />
+            Chat about their pictures
+          </label>
         </div>
         <details className="ai-notes">
           <summary>Extra context / instructions {notes ? '•' : ''}</summary>
@@ -149,6 +155,7 @@ export default function AiPanel({ projectId, openEntryId, onOpenEntry, onClose, 
               <li>“Make Borin the uncle of Kael.” (put both in context)</li>
               <li>“Fill in Kael’s fears and flaws.”</li>
               <li>“How would Lyra react if Kael lied to her?”</li>
+              <li>“Describe this picture.” (tick “Chat about their pictures”)</li>
             </ul>
             <p className="meta">{reviewOn ? 'Nothing changes until you approve it.' : 'Review is off: changes are saved straight away.'}</p>
           </div>

@@ -4,6 +4,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const CHANNELS = [
   'app:info', 'settings:set', 'desktop:connectServer',
   'desktop:webStatus', 'desktop:openWeb', 'desktop:shareWeb', 'desktop:stopWeb', 'desktop:openGuide',
+  'desktop:openModelsDir', 'desktop:chooseModelsDir', 'desktop:chooseEngine',
   'library:change', 'library:openFolder', 'library:backup',
   'projects:list', 'projects:get', 'projects:create', 'projects:update', 'projects:delete',
   'categories:list', 'categories:create', 'categories:update', 'categories:delete',
@@ -18,7 +19,7 @@ const CHANNELS = [
   'entries:profile', 'entries:profileText',
   'series:list', 'series:create', 'series:update', 'series:delete', 'series:reorderBooks', 'projects:importFromBook',
   'story:data', 'story:create', 'story:update', 'story:delete', 'story:reorder', 'story:setTerm', 'story:removeTerm',
-  'ai:status', 'ai:ask', 'ai:apply', 'ai:fillFromImages', 'ai:pull', 'ai:load', 'ai:jobs',
+  'ai:status', 'ai:ask', 'ai:apply', 'ai:fillFromImages', 'ai:download', 'ai:cancel', 'ai:load', 'ai:jobs',
   'cards:json', 'cards:fromJson', 'projects:json', 'projects:createExample',
   'links:add', 'links:update', 'links:remove', 'links:candidates',
 ];

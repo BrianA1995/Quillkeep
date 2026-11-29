@@ -7,6 +7,7 @@
 // card's JSON and its field list, and replies with changes, which may also come
 // from a whole card JSON (filled from pictures, or pasted by the writer).
 const providers = require('./ai-providers.cjs');
+const localModels = require('./local-models.cjs');
 const { cardJson, cardSchema, cardToAction } = require('./card-json.cjs');
 
 const ACTIONS = `Reply with a single JSON object and nothing else:
@@ -220,8 +221,33 @@ function validate(store, raw, contextIds, projectId) {
   return { reply: String(parsed.reply || '').slice(0, 4000), proposals, rejected };
 }
 
+const PICTURE_CHAT = `You are a story writer's assistant, talking about the pictures on their story cards.
+Answer in plain text. Describe frankly and in detail what the pictures actually show, and say so when you are unsure.
+You cannot change any cards in this conversation.`;
+
+// A plain conversation about the pictures of the context cards (up to 6).
+// It proposes no changes. Returns null when those cards have no pictures.
+async function pictureChat(store, settings, { contextIds, notes, instruction, history }) {
+  const pictures = contextIds
+    .flatMap((id) => {
+      const entry = store.getEntry(id);
+      return entry.images.map((image) => ({ entry, image }));
+    })
+    .slice(0, 6);
+  if (!pictures.length) return null;
+  const listing = pictures.map(({ entry, image }, n) => `Picture ${n + 1}: from the card “${entry.name}”${image.view_label ? `, ${image.view_label}` : ''}`);
+  const cards = contextIds.map((id) => JSON.stringify(cardJson(store, id, { contextIds }))).join('\n');
+  const messages = [{ role: 'system', content: `${PICTURE_CHAT}${notes?.trim() ? `\n\nWRITER'S NOTES:\n${notes.trim()}` : ''}\n\nTHE CARDS, for background:\n${cards}` }];
+  for (const h of (history || []).slice(-6)) messages.push({ role: h.role, content: h.content });
+  messages.push({ role: 'user', content: `${listing.join('\n')}\n\n${instruction}`, images: pictures.map(({ image }) => store.imageForAi(image.id)) });
+  const reply = await providers.chat(settings, messages, { json: false });
+  return { reply: String(reply || '').trim().slice(0, 8000), proposals: [], rejected: [] };
+}
+
 async function ask(store, settings, request) {
   for (const id of request.contextIds) store.getEntry(id); // throws if missing
+  const aboutPictures = request.withPictures && (await pictureChat(store, settings, request));
+  if (aboutPictures) return aboutPictures;
   const raw = await providers.chat(settings, buildMessages(store, request));
   return validate(store, raw, request.contextIds, request.projectId);
 }
@@ -313,5 +339,5 @@ function apply(store, projectId, proposals, selection) {
 
 module.exports = {
   ask, fillFromImages, proposalsFromJson, apply, selectAll, validate, buildMessages,
-  status: providers.status, pullModel: providers.pullModel, loadModel: providers.loadModel, jobs: providers.jobList,
+  status: providers.status, download: localModels.download, cancelDownload: localModels.cancel, loadModel: localModels.load, jobs: localModels.jobList, scan: localModels.scan,
 };

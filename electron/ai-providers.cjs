@@ -3,15 +3,16 @@
 // list the models an account can use. Requests run in
 // the desktop app's main process or on the server, so API keys never reach a browser.
 const Anthropic = require('@anthropic-ai/sdk');
+const localModels = require('./local-models.cjs');
 
 const AnthropicClient = Anthropic.default || Anthropic;
 
 const PROVIDERS = {
-  ollama: { label: 'Ollama (runs on your own computer or server, free)', needsKey: false, needsUrl: true, defaultUrl: 'http://localhost:11434', defaultModel: 'llama3.1' },
+  local: { label: 'On this computer (llama.cpp, free)', needsKey: false },
   anthropic: { label: 'Anthropic (Claude)', needsKey: true, defaultModel: 'claude-opus-5-5', keyUrl: 'https://console.anthropic.com/settings/keys' },
   openai: { label: 'OpenAI', needsKey: true, keyUrl: 'https://platform.openai.com/api-keys' },
   gemini: { label: 'Google Gemini', needsKey: true, keyUrl: 'https://aistudio.google.com/apikey' },
-  compatible: { label: 'Other OpenAI-compatible service (OpenRouter, LM Studio, …)', needsKey: false, needsUrl: true, defaultUrl: 'http://localhost:1234/v1' },
+  compatible: { label: 'Other OpenAI-compatible service (OpenRouter, LM Studio, Ollama, …)', needsKey: false, needsUrl: true, defaultUrl: 'http://localhost:1234/v1' },
 };
 
 const trimUrl = (u) => String(u || '').replace(/\/+$/, '');
@@ -44,17 +45,17 @@ const split = (messages) => ({
 });
 
 // OpenAI and OpenAI-compatible services share one request shape.
-function openAiStyle(base, key) {
+function openAiStyle(base, key, extra = {}) {
   const headers = key ? { Authorization: `Bearer ${key}` } : {};
   return {
-    async chat(model, messages) {
+    async chat(model, messages, { json: asJson = true } = {}) {
       const msgs = messages.map(({ role, content, images }) => ({
         role,
         content: images?.length
           ? [{ type: 'text', text: content }, ...images.map((i) => ({ type: 'image_url', image_url: { url: `data:${i.mediaType};base64,${i.data}` } }))]
           : content,
       }));
-      const res = await fetchJson(`${base}/chat/completions`, json({ model, messages: msgs, response_format: { type: 'json_object' } }, headers));
+      const res = await fetchJson(`${base}/chat/completions`, json({ model, messages: msgs, ...(asJson ? { response_format: { type: 'json_object' } } : {}), ...extra }, headers));
       return res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content;
     },
     async models() {
@@ -69,17 +70,14 @@ function client(settings) {
   const key = keyFor(settings, provider);
   if (PROVIDERS[provider]?.needsKey && !key) throw new Error(`Add your ${PROVIDERS[provider].label} API key in Preferences → AI.`);
 
-  if (provider === 'ollama') {
-    const base = trimUrl(settings.aiUrl || PROVIDERS.ollama.defaultUrl);
+  // A model file from the models folder, run by llama-server on this computer.
+  if (provider === 'local') {
     return {
-      async chat(model, messages) {
-        const msgs = messages.map(({ images, ...m }) => (images?.length ? { ...m, images: images.map((i) => i.data) } : m));
-        const res = await fetchJson(`${base}/api/chat`, json({ model, messages: msgs, stream: false, format: 'json', keep_alive: '30m', options: { num_ctx: 16384 } }));
-        return res.message && res.message.content;
-      },
-      async models() {
-        const res = await fetchJson(`${base}/api/tags`, {}, 5000);
-        return (res.models || []).map((m) => m.name);
+      async chat(model, messages, options) {
+        const server = await localModels.ensure(settings, model);
+        if (!server.vision && messages.some((m) => m.images?.length)) throw new Error('This model can’t see pictures. Choose one marked 👁 in Preferences → AI.');
+        // "thinking" is off: it is much slower and these tasks don't need it
+        return openAiStyle(`${server.url}/v1`, server.apiKey, { chat_template_kwargs: { enable_thinking: false } }).chat(model, messages, options);
       },
     };
   }
@@ -132,7 +130,7 @@ function client(settings) {
     const base = 'https://generativelanguage.googleapis.com/v1beta';
     const headers = { 'x-goog-api-key': key };
     return {
-      async chat(model, messages) {
+      async chat(model, messages, { json: asJson = true } = {}) {
         const { system, turns } = split(messages);
         const res = await fetchJson(
           `${base}/models/${encodeURIComponent(model)}:generateContent`,
@@ -142,7 +140,7 @@ function client(settings) {
               role: m.role === 'assistant' ? 'model' : 'user',
               parts: [...(m.images || []).map((i) => ({ inlineData: { mimeType: i.mediaType, data: i.data } })), { text: m.content }],
             })),
-            generationConfig: { responseMimeType: 'application/json' },
+            ...(asJson ? { generationConfig: { responseMimeType: 'application/json' } } : {}),
           }, headers)
         );
         const parts = res.candidates?.[0]?.content?.parts || [];
@@ -161,13 +159,14 @@ function client(settings) {
 
 const modelFor = (settings) => settings.aiModel || PROVIDERS[settings.aiProvider]?.defaultModel || '';
 
-async function chat(settings, messages) {
+async function chat(settings, messages, options) {
   const model = modelFor(settings);
   if (!model) throw new Error('Choose a model in Preferences → AI.');
-  return client(settings).chat(model, messages);
+  return client(settings).chat(model, messages, options);
 }
 
 async function status(settings) {
+  if (settings.aiProvider === 'local') return localModels.status(settings);
   try {
     return { connected: true, models: await client(settings).models() };
   } catch (err) {
@@ -175,59 +174,4 @@ async function status(settings) {
   }
 }
 
-// ---------- Local models (Ollama): download and load in the background ----------
-// One job per model; the UI polls jobs() to show progress. Jobs live in this
-// process, so they keep going while the Preferences window is closed.
-const jobs = new Map(); // model -> { model, kind: 'download'|'load', state: 'running'|'done'|'error', percent, message }
-
-const ollamaBase = (settings) => trimUrl(settings.aiUrl || PROVIDERS.ollama.defaultUrl);
-
-function startJob(model, kind, work) {
-  const current = jobs.get(model);
-  if (current && current.state === 'running') return current;
-  const job = { model, kind, state: 'running', percent: 0, message: kind === 'download' ? 'Starting download…' : 'Loading into memory…' };
-  jobs.set(model, job);
-  work(job)
-    .then(() => Object.assign(job, { state: 'done', percent: 100, message: kind === 'download' ? 'Downloaded' : 'Loaded and ready' }))
-    .catch((err) => Object.assign(job, { state: 'error', message: err.message }));
-  return job;
-}
-
-// Download a model (`ollama pull`), reading Ollama's progress lines as they arrive.
-function pullModel(settings, model) {
-  if (!/^[\w.:/-]{1,120}$/.test(model || '')) throw new Error('Type a model name, e.g. llama3.2-vision');
-  return startJob(model, 'download', async (job) => {
-    let res;
-    try {
-      res = await fetch(`${ollamaBase(settings)}/api/pull`, json({ model, stream: true }));
-    } catch {
-      throw new Error('Ollama is not running. Install it from ollama.com and start it.');
-    }
-    if (!res.ok) throw new Error(`Ollama error ${res.status}: ${(await res.text()).slice(0, 200)}`);
-    const decoder = new TextDecoder();
-    let buffer = '';
-    for await (const chunk of res.body) {
-      buffer += decoder.decode(chunk, { stream: true });
-      const lines = buffer.split(/\r?\n/);
-      buffer = lines.pop();
-      for (const line of lines.filter(Boolean)) {
-        const p = JSON.parse(line);
-        if (p.error) throw new Error(p.error);
-        if (p.total) job.percent = Math.floor(((p.completed || 0) / p.total) * 100);
-        job.message = p.status === 'success' ? 'Downloaded' : `${p.status}${p.total ? ` (${job.percent}%)` : ''}`;
-      }
-    }
-  });
-}
-
-// Load a model into memory so the first question is answered quickly.
-function loadModel(settings, model) {
-  if (!model) throw new Error('Choose a model first');
-  return startJob(model, 'load', async () => {
-    await fetchJson(`${ollamaBase(settings)}/api/generate`, json({ model, keep_alive: '30m' }), 600000);
-  });
-}
-
-const jobList = () => [...jobs.values()];
-
-module.exports = { PROVIDERS, chat, status, modelFor, pullModel, loadModel, jobList };
+module.exports = { PROVIDERS, chat, status, modelFor };
