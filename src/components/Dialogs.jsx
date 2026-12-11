@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useMemo, useContext, useEffect, useRef, useState } from 'react';
 
 const DialogContext = createContext(null);
 export const useDialogs = () => useContext(DialogContext);
@@ -119,13 +119,17 @@ export function DialogProvider({ children }) {
   }, []);
   const error = useCallback((err) => toast(err?.message || String(err), 'error'), [toast]);
 
+  // The same object every time: screens reload when it changes, so a new one on
+  // each dialog or message would reload them (and bring back a deleted chat).
+  const api = useMemo(() => ({ form, confirm, toast, error }), [form, confirm, toast, error]);
+
   const close = (value) => {
     dialog.resolve(value);
     setDialog(null);
   };
 
   return (
-    <DialogContext.Provider value={{ form, confirm, toast, error }}>
+    <DialogContext.Provider value={api}>
       {children}
       {dialog?.kind === 'form' && <FormDialog dialog={dialog} close={close} />}
       {dialog?.kind === 'confirm' && <ConfirmDialog dialog={dialog} close={close} />}

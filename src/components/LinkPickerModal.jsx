@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { api, imgUrl } from '../api.js';
 import { Modal, useDialogs } from './Dialogs.jsx';
 
-export default function LinkPickerModal({ entry, projectId, onClose, onLinked }) {
+export default function LinkPickerModal({ entry, projectId, initialRole = '', onClose, onLinked }) {
   const dialogs = useDialogs();
   const [items, setItems] = useState(null);
   const [selected, setSelected] = useState(new Set());
   const [filter, setFilter] = useState('');
-  const [role, setRole] = useState('');
+  const [role, setRole] = useState(initialRole);
 
   useEffect(() => {
     api.linkCandidates(entry.id, projectId).then(setItems).catch(dialogs.error);

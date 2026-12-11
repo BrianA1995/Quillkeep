@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { Modal, useDialogs } from './Dialogs.jsx';
+import { recall, remember } from '../storage.js';
 
 // Choose what to export and how it should look, then save a Word document.
 // The choices are remembered on this computer.
@@ -10,13 +11,7 @@ const DEFAULTS = { scope: 'story', titles: true, actPageBreaks: true, font: 'Geo
 export default function ExportStoryModal({ projectId, nodes, currentId, projectName, onClose }) {
   const dialogs = useDialogs();
   const [busy, setBusy] = useState(false);
-  const [opts, setOpts] = useState(() => {
-    try {
-      return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SAVED) || '{}') };
-    } catch {
-      return DEFAULTS;
-    }
-  });
+  const [opts, setOpts] = useState(() => ({ ...DEFAULTS, ...recall(SAVED, {}) }));
   const set = (k, v) => setOpts((o) => ({ ...o, [k]: v }));
 
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -41,11 +36,7 @@ export default function ExportStoryModal({ projectId, nodes, currentId, projectN
   }
 
   async function save() {
-    try {
-      localStorage.setItem(SAVED, JSON.stringify(opts));
-    } catch {
-      /* convenience only */
-    }
+    remember(SAVED, opts);
     const plan =
       opts.scope === 'section' ? { ids: [current.id], name: current.title }
       : opts.scope === 'all' ? { ids: roots.map((r) => r.id), name: projectName }

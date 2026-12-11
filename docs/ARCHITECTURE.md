@@ -89,14 +89,19 @@ src/api.js             one client: IPC when window.storyApi exists, otherwise fe
 
 Providers live in `electron/ai-providers.cjs`: each turns the shared chat messages into a JSON reply
 and lists models. Anthropic uses the official `@anthropic-ai/sdk` (beta messages with server-side
-fallback, effort `medium`, refusal handling); OpenAI/compatible, Gemini and Ollama use `fetch`.
+fallback, effort `medium`, refusal handling); OpenAI/compatible and Gemini use `fetch`.
+
+Local models (`electron/local-models.cjs`): scans the models folder for `.gguf` files (an `mmproj` file
+means the model sees pictures), downloads the models listed in `CATALOG`, and runs one `llama-server` at a
+time on a random localhost port with a random API key. The models folder and engine path can only be set
+by the desktop app's file pickers, never through `settings:set`.
 
 - Runs in the main process; `ai:ask` and `ai:apply` refuse while `aiEnabled` is false.
 - The prompt holds only the context entries, links among them, the writer's notes, the project name and
   description, and category/field keys.
 - The model replies with JSON actions (update, create, link). `validate` drops anything that targets an entry
   outside the context or an unknown field. Nothing is written until the user applies it.
-- Providers live in `PROVIDERS` (currently Ollama). A non-local Ollama address would send context off the computer.
+- Pictures are sent only by "Fill from pictures", or in chat when "Chat about their pictures" is ticked (a plain-text chat that proposes no changes).
 
 ## Series
 

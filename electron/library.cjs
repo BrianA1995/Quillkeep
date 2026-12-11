@@ -181,7 +181,8 @@ class Library {
   // Delete stored files that no image row references any more.
   removeUnusedFiles(rows) {
     for (const row of rows) {
-      const stillUsed = this.db.get('SELECT 1 AS used FROM images WHERE file_path = ? LIMIT 1', [row.file_path]);
+      // card pictures and story pictures share the same files
+      const stillUsed = this.db.get('SELECT 1 AS used FROM images WHERE file_path = ? UNION ALL SELECT 1 FROM story_images WHERE file_path = ? LIMIT 1', [row.file_path, row.file_path]);
       if (stillUsed) continue;
       for (const rel of [row.file_path, row.thumb_path]) {
         if (!rel) continue;

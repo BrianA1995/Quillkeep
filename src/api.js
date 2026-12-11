@@ -46,6 +46,23 @@ async function addImageFiles(entryId, files, groupId) {
   return total;
 }
 
+// Add pictures to a story section.
+async function addStoryImageFiles(projectId, nodeId, files) {
+  // natural order, so 1, 2, … 10 stay in sequence
+  const sorted = [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  if (bridge) return call('storyImages:import', nodeId, sorted.map((f) => bridge.pathForFile(f)).filter(Boolean));
+  const total = { imported: 0, errors: [] };
+  for (const file of sorted) {
+    const q = new URLSearchParams({ projectId, nodeId, name: file.name });
+    const res = await post(`api/upload?${q}`, file, 'application/octet-stream');
+    if (res.ok) {
+      total.imported += res.data.imported;
+      total.errors.push(...res.data.errors);
+    } else total.errors.push(`${file.name}: ${res.error}`);
+  }
+  return total;
+}
+
 function chooseFiles() {
   return new Promise((resolve) => {
     const input = Object.assign(document.createElement('input'), { type: 'file', multiple: true, accept: 'image/*' });
@@ -80,6 +97,8 @@ export const api = {
   getProject: (id) => call('projects:get', id),
   createProject: (data) => call('projects:create', data),
   updateProject: (id, data) => call('projects:update', id, data),
+  getStyle: (id) => call('projects:getStyle', id),
+  setStyle: (id, style) => call('projects:setStyle', id, style),
   deleteProject: (id) => call('projects:delete', id),
 
   listCategories: (projectId, opts) => call('categories:list', projectId, opts),
@@ -128,6 +147,19 @@ export const api = {
   reorderBooks: (ids) => call('series:reorderBooks', ids),
   importFromBook: (target, source, ids, opts) => call('projects:importFromBook', target, source, ids, opts),
 
+  pickStoryImages: async (projectId, nodeId) =>
+    bridge ? call('storyImages:pick', nodeId) : addStoryImageFiles(projectId, nodeId, await chooseFiles()),
+  addStoryImageFiles: (projectId, nodeId, files) => addStoryImageFiles(projectId, nodeId, files),
+  updateStoryImage: (id, patch) => call('storyImages:update', id, patch),
+  deleteStoryImage: (id) => call('storyImages:delete', id),
+  reorderStoryImages: (nodeId, ids) => call('storyImages:reorder', nodeId, ids),
+  aiDescribePicture: (request) => call('ai:describePicture', request),
+  aiDescribeOutfit: (request) => call('ai:describeOutfit', request),
+  aiGetSectionPrompt: (request) => call('ai:getSectionPrompt', request),
+  aiSetSectionPrompt: (request) => call('ai:setSectionPrompt', request),
+  aiReadPictures: (request) => call('ai:readPictures', request),
+  aiWriteFromPictures: (request) => call('ai:writeFromPictures', request),
+
   storyData: (projectId) => call('story:data', projectId),
   createStoryNode: (data) => call('story:create', data),
   updateStoryNode: (id, patch) => call('story:update', id, patch),
@@ -137,10 +169,25 @@ export const api = {
   removeStoryTerm: (projectId, term) => call('story:removeTerm', projectId, term),
 
   aiStatus: () => call('ai:status'),
+  aiCompact: (request) => call('ai:compact', request),
+  listChats: (projectId) => call('chats:list', projectId),
+  getChat: (id) => call('chats:get', id),
+  saveChat: (chat) => call('chats:save', chat),
+  deleteChat: (id) => call('chats:delete', id),
   aiAsk: (request) => call('ai:ask', request),
+  aiWriteStory: async (request) => {
+    const res = await call('ai:writeStory', request);
+    if (isWeb) emit('data:changed', { story: res.ids }); // the browser gets no push from the server
+    return res;
+  },
+  aiStopStory: () => call('ai:stopStory'),
   aiApply: (projectId, proposals, selection) => call('ai:apply', projectId, proposals, selection),
   aiFillFromImages: (request) => call('ai:fillFromImages', request),
-  aiPull: (model) => call('ai:pull', model),
+  aiDownload: (model) => call('ai:download', model),
+  aiCancel: (model) => call('ai:cancel', model),
+  openModelsDir: () => call('desktop:openModelsDir'),
+  chooseModelsDir: () => call('desktop:chooseModelsDir'),
+  chooseEngine: () => call('desktop:chooseEngine'),
   aiLoad: (model) => call('ai:load', model),
   aiJobs: () => call('ai:jobs'),
   cardJson: (id) => call('cards:json', id),

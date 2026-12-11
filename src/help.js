@@ -17,7 +17,6 @@ export const HELP = {
   notes: 'A scratchpad for loose ideas, questions and to-dos about this entry. It isn’t part of the profile.',
   profile:
     'The organized description of this entry, split into sections. Fill in as much or as little as you like. Each part is stored separately, so the AI can later look up exactly what it needs (e.g. just personality).',
-  sectionNav: 'Jump to a section. The numbers show how many fields you’ve filled in.',
   addDetail: 'Add your own field to this section, e.g. “Favorite food” or “Recurring dream”.',
   addSection: 'Add a whole new section to this entry only, e.g. “Magic” or “Romance”.',
   customValue: 'Every dropdown has a “Custom…” option, so you’re never limited to the list.',
@@ -34,7 +33,8 @@ export const HELP = {
   viewLabel: 'Which view or angle this image shows: front, side, close-up… This helps you (and the AI) pick the right picture.',
   caption: 'Notes about what this specific image shows.',
   mainImage: 'The main image is the cover shown on cards and in lists.',
-  aiDescription: 'Coming soon: a local vision AI will describe each image automatically, so the story AI knows what it shows.',
+  mainImages: 'The main pictures of this card. Outfits (or areas, shots, variants) keep their own pictures separately, below. The main image is chosen from these.',
+  aiDescription: 'What is in the picture, in words. The AI reads this along with the picture. Write it yourself or use Fill with AI.',
 
   storage:
     'Everything is saved in this folder: the database (library.db), your images, thumbnails and automatic backups. You can move it, for example to a bigger drive or a synced folder.',
@@ -45,6 +45,14 @@ export const HELP = {
     'Your writing assistant. It only sees and changes the entries in its Context list, and nothing is saved until you approve it. Turn it off any time with the AI switch in the left sidebar.',
   aiContext:
     'The AI can only read and edit these entries. The one you have open is added automatically. Add others (e.g. two characters to make them related) with “Add entries”. Pin 📌 an entry to keep it in context.',
+  aiStoryAccess: 'Whether the AI can read or change your writing. It only gets the parts listed under Story context in the AI panel. Story changes always wait for your approval, even with review off.',
+  aiStoryContext:
+    'Which parts of your story the AI gets. Add a chapter or scene (with everything inside it) or the whole story, and mark each “see” or “edit”. A part marked inside another wins, so you can let it see the whole story and edit one chapter. With nothing added, it gets the section you have open. To let it add new chapters or scenes, give edit access to the part they go in.',
+  storyPictures:
+    'Pictures of what this section is about. Pictures are moments in order: 1 happens first, then 2, and so on. If a picture is another view of the one before it (a close-up, a different angle), right-click it and choose “Same moment as the picture before”. It then shares that moment’s number (2, 2b, 2c), so one chapter can mix a sequence with several views of a moment. A short note under a picture (who it is, what happens) helps the AI most. The AI looks at each picture once and saves what it saw, which you can correct. With an online AI, pictures are sent to that company.',
+  aiTask:
+    'What your request is about. “Write the story” sends a shorter, simpler prompt, which helps small models; “Work on cards” sends the full card fields. “Auto” decides from your wording.',
+  aiCardsAccess: 'Whether the AI can read or change story cards. It only gets the cards in its Context list.',
   aiSwitch: 'Turns the AI assistant on or off. While it is off, nothing is sent to any AI.',
   storyOutline:
     'Your story as nested drop-downs: the story, then acts, chapters, scenes, or whatever you like, as deep as you want. Hover a line to add inside it, move it or delete it. Every level can hold writing.',
@@ -54,13 +62,14 @@ export const HELP = {
   series:
     'Group books into a series (📚), like a trilogy. Add a book with ＋ on the series. In a book, “Bring from another book” carries characters, places and more over from earlier books.',
   aiProvider:
-    'Which AI writes for you. Ollama runs free on your own computer or server. Anthropic (Claude), OpenAI and Google Gemini need an API key from that company and charge per use.',
+    'Which online AI writes for you. Anthropic (Claude), OpenAI and Google Gemini need an API key from that company and charge per use.',
   aiKey: 'Stored on this computer, encrypted with your Windows account. It is never shown again in full.',
   aiKeyServer: 'Stored on your story server and used only from there; it is never sent back to the browser.',
   aiReview: 'On (recommended): every change the AI suggests is listed with tick boxes, and nothing is saved until you click Save. Off: the AI’s changes are saved straight away.',
   aiSuggestions: 'When on, adding pictures to a card makes the AI look at them and suggest how to fill in the card. When off, use ✨ Fill from Pictures on a card whenever you want.',
   aiPreload: 'Loads the model into memory in the background when the app opens, so the first answer comes quickly. Uses a few GB of memory while loaded.',
-  aiLocalModels: 'Models run by Ollama on this computer: free, private and offline. Downloads keep going in the background while you work. Models marked 👁 can look at pictures.',
+  aiVisionModel: 'Leave on “Same model” to use one model for everything. Or choose a second one that only looks at pictures: it describes them in words, and your main model writes from those words, so it can be a text-only story model. On this computer only one is in memory at a time, so switching between them takes a moment.',
+  aiLocalModels: 'Models that run on this computer: free, private and offline once downloaded. Every folder in your models folder that holds a .gguf file appears here. Models marked 👁 can look at pictures.',
   fillFromPictures: 'The AI looks at this card’s pictures and suggests what to fill in: looks, clothing, outfits, materials, mood… It knows what kind of card this is and only describes what it can see.',
   cardJson: 'Every field of this card as JSON, the format AI tools read and write. Copy it out, or paste back a filled-in version to update the card (you review the changes first).',
   webBrowser:

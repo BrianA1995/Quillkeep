@@ -80,8 +80,11 @@ Your stories so far are in `Documents\Quillkeep Library` on Windows.
 Choose the provider in **Preferences → AI**. API keys you enter there are stored on the server
 (`settings.json` in the data folder, readable only by the server) and never sent back to the browser.
 
-- **Ollama** on the same Proxmox host: run it in its own container or VM and set the address to
-  `http://<ollama-ip>:11434`. In the Ollama container set `OLLAMA_HOST=0.0.0.0` so other machines can reach it.
+- **On the server itself:** put `llama-server` and your models in the models folder (`models` inside the
+  data folder, or `STORY_MODELS`). `LLAMA_SERVER` can name the program instead. The Docker image does
+  not include it.
+- **Ollama** or LM Studio on another machine: choose the OpenAI-compatible service and set the address to
+  `http://<ollama-ip>:11434/v1`. For Ollama, set `OLLAMA_HOST=0.0.0.0` so other machines can reach it.
 - **Anthropic, OpenAI, Gemini**: paste an API key. The server needs internet access.
 
 ## 5. Reaching it from outside your home

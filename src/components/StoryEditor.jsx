@@ -137,13 +137,13 @@ function Toolbar({ editor }) {
 
 // Rich text editor for one story section. Reports changes as (html, plain) and
 // the selection as offsets into the plain text, which is what name tagging uses.
-export default function StoryEditor({ content, terms, onChange, onSelect, onClickTag, outfitName, apiRef }) {
+export default function StoryEditor({ content, terms, onChange, onSelect, onClickTag, onContext, outfitName, apiRef }) {
   const termsRef = useRef(terms);
   termsRef.current = terms;
   const outfitRef = useRef(outfitName);
   outfitRef.current = outfitName;
-  const report = useRef({ onChange, onSelect, onClickTag });
-  report.current = { onChange, onSelect, onClickTag };
+  const report = useRef({ onChange, onSelect, onClickTag, onContext });
+  report.current = { onChange, onSelect, onClickTag, onContext };
 
   const editor = useEditor({
     extensions: [
@@ -159,6 +159,15 @@ export default function StoryEditor({ content, terms, onChange, onSelect, onClic
     parseOptions: { preserveWhitespace: 'full' }, // keep tabs typed with the Tab key
     editorProps: {
       attributes: { class: 'story-text', spellcheck: 'true', 'aria-label': 'Story text' },
+      // Right-click on highlighted text: our menu (tag it as a card). Elsewhere the normal menu, with spelling.
+      handleDOMEvents: {
+        contextmenu: (view, event) => {
+          if (view.state.selection.empty) return false;
+          const handled = report.current.onContext?.({ x: event.clientX, y: event.clientY });
+          if (handled) event.preventDefault();
+          return !!handled;
+        },
+      },
       // A mouse click (not typing) on a tagged name opens the tag window.
       handleClick: (view, pos, event) => {
         const flat = flatten(view.state.doc);
@@ -184,6 +193,7 @@ export default function StoryEditor({ content, terms, onChange, onSelect, onClic
   // For the tag window: read or set the outfit on one tag (group null = none).
   if (apiRef) {
     apiRef.current = editor && {
+      setContent: (html) => editor.commands.setContent(toHtml(html), false, { preserveWhitespace: 'full' }),
       wornAt: (mention) => wornOn(editor.state.doc, ...rangeOf(editor.state.doc, mention)),
       wear: (mention, card, group) => {
         const [from, to] = rangeOf(editor.state.doc, mention);

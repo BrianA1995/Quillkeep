@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, imgUrl, isWeb, VIEW_LABELS } from '../api.js';
 import { useDialogs } from './Dialogs.jsx';
 import { AutoField } from './Fields.jsx';
 import Lightbox from './Lightbox.jsx';
 import InfoTip from './InfoTip.jsx';
 import { HELP } from '../help.js';
+import { useSettings } from '../settingsContext.js';
 
 function formatSize(bytes) {
   if (!bytes) return '';
@@ -18,20 +19,35 @@ export default function ImageGallery({ entry, groupsConfig, onChange, onAdded })
   const dialogs = useDialogs();
   const images = entry.images;
   const groups = groupsConfig ? entry.groups : [];
-  const [activeGroup, setActiveGroup] = useState('all'); // 'all' | 'none' | group id
+  const [activeGroup, setActiveGroup] = useState('none'); // 'none' = the main images | group id (an outfit)
   const [selectedId, setSelectedId] = useState(entry.primary_image_id || images[0]?.id || null);
   const [lightbox, setLightbox] = useState(null);
   const [dragId, setDragId] = useState(null);
   const [dropActive, setDropActive] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [describing, setDescribing] = useState(null); // image id the AI is looking at
+  const settings = useSettings();
+  const canDescribe = settings.aiEnabled && (settings.aiCards || 'edit') === 'edit';
+
+  async function describe(imageId) {
+    setDescribing(imageId);
+    try {
+      await api.aiDescribePicture({ entryId: entry.id, imageId });
+    } catch (err) {
+      dialogs.error(err);
+    } finally {
+      setDescribing(null);
+      onChange();
+    }
+  }
 
   const group = groups.find((g) => g.id === activeGroup) || null;
   useEffect(() => {
-    if (activeGroup !== 'all' && activeGroup !== 'none' && !group) setActiveGroup('all');
+    if (activeGroup !== 'none' && !group) setActiveGroup('none');
   }, [activeGroup, group]);
 
-  const visible =
-    activeGroup === 'all' ? images : activeGroup === 'none' ? images.filter((i) => !i.group_id) : images.filter((i) => i.group_id === activeGroup);
+  // Main pictures and each outfit's pictures are kept apart.
+  const visible = activeGroup === 'none' ? images.filter((i) => !i.group_id) : images.filter((i) => i.group_id === activeGroup);
 
   useEffect(() => {
     if (!visible.some((i) => i.id === selectedId)) {
@@ -44,6 +60,49 @@ export default function ImageGallery({ entry, groupsConfig, onChange, onAdded })
   const selectedIndex = visible.findIndex((i) => i.id === selectedId);
   const targetGroupId = group ? group.id : null;
   const ungroupedCount = images.filter((i) => !i.group_id).length;
+
+  // "Fill all outfits": every picture of every outfit, then each outfit as a whole,
+  // one request at a time. Pictures that already have a description are kept.
+  const [filling, setFilling] = useState('');
+  const stopFilling = useRef(false);
+  // one outfit: its pictures that have no description yet, then its pieces
+  async function fillOne(g) {
+    setFilling(`${g.name}…`);
+    try {
+      for (const img of images.filter((i) => i.group_id === g.id && !i.ai_description)) await api.aiDescribePicture({ entryId: entry.id, imageId: img.id });
+      await api.aiDescribeOutfit({ entryId: entry.id, groupId: g.id });
+    } catch (err) {
+      dialogs.error(err);
+    } finally {
+      setFilling('');
+      onChange();
+    }
+  }
+
+  async function fillAllGroups() {
+    stopFilling.current = false;
+    try {
+      for (const [n, g] of groups.entries()) {
+        const shots = images.filter((i) => i.group_id === g.id);
+        if (!shots.length) continue;
+        for (const [k, img] of shots.entries()) {
+          if (stopFilling.current) return;
+          if (img.ai_description) continue;
+          setFilling(`${g.name} (${n + 1} of ${groups.length}): picture ${k + 1} of ${shots.length}…`);
+          await api.aiDescribePicture({ entryId: entry.id, imageId: img.id });
+        }
+        if (stopFilling.current) return;
+        setFilling(`${g.name} (${n + 1} of ${groups.length}): the whole ${groupsConfig.singular.toLowerCase()}…`);
+        await api.aiDescribeOutfit({ entryId: entry.id, groupId: g.id });
+      }
+      dialogs.toast(`Filled in the ${groupsConfig.plural.toLowerCase()}`);
+    } catch (err) {
+      dialogs.error(err);
+    } finally {
+      setFilling('');
+      onChange();
+    }
+  }
 
   function report(result) {
     if (result.ids?.length) setTimeout(() => onAdded?.(result.ids)); // after the gallery refreshes
@@ -102,13 +161,13 @@ export default function ImageGallery({ entry, groupsConfig, onChange, onAdded })
       okLabel: 'Create',
       fields: [
         { name: 'name', label: 'Name', required: true, placeholder: groupsConfig.singular === 'Outfit' ? 'e.g. Royal Gown, Battle Armor, Casual' : '' },
-        { name: 'description', label: groupsConfig.descriptionLabel || 'Description', type: 'textarea', placeholder: groupsConfig.descriptionPlaceholder },
+        ...(groupsConfig.parts ? [] : [{ name: 'description', label: groupsConfig.descriptionLabel || 'Description', type: 'textarea', placeholder: groupsConfig.descriptionPlaceholder }]),
       ],
     });
     if (!values) return;
     run(async () => {
       const g = await api.createGroup(entry.id, values.name);
-      if (values.description.trim()) await api.updateGroup(g.id, { description: values.description });
+      if (values.description?.trim()) await api.updateGroup(g.id, { description: values.description });
       setActiveGroup(g.id);
     });
   }
@@ -142,14 +201,38 @@ export default function ImageGallery({ entry, groupsConfig, onChange, onAdded })
       {groupsConfig && (
         <div className="groups">
           <div className="groups-head">
-            <h3>{groupsConfig.icon} {groupsConfig.plural} <InfoTip text={HELP.groups} /></h3>
-            <button className="btn btn-small" onClick={newGroup}>＋ New {groupsConfig.singular}</button>
+            <h3>🖼️ Main images <InfoTip text={HELP.mainImages} /></h3>
           </div>
           <div className="group-tabs">
-            <button className={`group-tab ${activeGroup === 'all' ? 'active' : ''}`} onClick={() => setActiveGroup('all')}>
-              <span className="group-thumb">🖼️</span>
-              <span className="group-name">All images<span className="meta"> {images.length}</span></span>
+            <button className={`group-tab ${activeGroup === 'none' ? 'active' : ''}`} onClick={() => setActiveGroup('none')} title="The main pictures of this card, apart from its outfits">
+              <span className="group-thumb">
+                {images.find((i) => !i.group_id) ? <img src={imgUrl(images.find((i) => !i.group_id).thumb_path || images.find((i) => !i.group_id).file_path)} alt="" /> : '🖼️'}
+              </span>
+              <span className="group-name">Main images<span className="meta"> {ungroupedCount}</span></span>
             </button>
+          </div>
+          <div className="groups-head">
+            <h3>{groupsConfig.icon} {groupsConfig.plural} <InfoTip text={HELP.groups} /></h3>
+            <div className="row">
+              {settings.aiEnabled && groups.length > 0 && (
+                filling ? (
+                  <button className="btn btn-small" onClick={() => { stopFilling.current = true; }} title="Stop after the request in progress">⏹ Stop</button>
+                ) : (
+                  <button
+                    className="btn btn-small"
+                    disabled={!canDescribe}
+                    title={`The AI describes every ${groupsConfig.singular.toLowerCase()} picture one at a time, then each ${groupsConfig.singular.toLowerCase()} as a whole: only what is worn or styled, not the background. Pictures that already have a description are kept.`}
+                    onClick={fillAllGroups}
+                  >
+                    ✨ Fill all {groupsConfig.plural.toLowerCase()}
+                  </button>
+                )
+              )}
+              <button className="btn btn-small" onClick={newGroup}>＋ New {groupsConfig.singular}</button>
+            </div>
+          </div>
+          {filling && <p className="hint"><span className="spinner" /> {filling}</p>}
+          <div className="group-tabs">
             {groups.map((g) => {
               const cover = coverFor(g);
               return (
@@ -161,12 +244,6 @@ export default function ImageGallery({ entry, groupsConfig, onChange, onAdded })
                 </button>
               );
             })}
-            {groups.length > 0 && ungroupedCount > 0 && (
-              <button className={`group-tab ${activeGroup === 'none' ? 'active' : ''}`} onClick={() => setActiveGroup('none')}>
-                <span className="group-thumb">❔</span>
-                <span className="group-name">Unassigned<span className="meta"> {ungroupedCount}</span></span>
-              </button>
-            )}
           </div>
           {groups.length === 0 && (
             <p className="hint">
@@ -183,10 +260,45 @@ export default function ImageGallery({ entry, groupsConfig, onChange, onAdded })
                 </label>
                 <button className="btn btn-ghost-danger btn-small align-end" onClick={deleteGroup}>🗑 Delete {groupsConfig.singular}</button>
               </div>
-              <label className="field">
-                <span>{groupsConfig.descriptionLabel || 'Description'}</span>
-                <AutoField multiline rows={2} value={group.description} placeholder={groupsConfig.descriptionPlaceholder} onSave={(description) => run(() => api.updateGroup(group.id, { description }))} />
-              </label>
+              {groupsConfig.parts ? (
+                <div className="outfit-parts">
+                  <div className="row wrap">
+                    <label className="check">
+                      <input type="checkbox" checked={!!group.parts.onePiece} onChange={(e) => run(() => api.updateGroup(group.id, { parts: { onePiece: e.target.checked } }))} />
+                      {' '}One-piece outfit (dress, leotard, jumpsuit…)
+                    </label>
+                    {settings.aiEnabled && (
+                      <button
+                        className="btn btn-small"
+                        disabled={!canDescribe || !!filling || !group.image_count}
+                        title={group.image_count ? 'The AI fills in the empty pieces from this outfit’s pictures: only what is worn or styled, not the background.' : 'Add pictures of this outfit first'}
+                        onClick={() => fillOne(group)}
+                      >
+                        {filling ? 'Looking…' : '✨ Fill this outfit'}
+                      </button>
+                    )}
+                  </div>
+                  <div className="bucket-grid">
+                    {groupsConfig.parts
+                      .filter((s) => (group.parts.onePiece ? s.key !== 'top' && s.key !== 'bottom' : s.key !== 'piece'))
+                      .map((s) => (
+                        <label className="field" key={s.key}>
+                          <span>{s.key === 'piece' ? 'One-piece' : s.label}</span>
+                          <AutoField value={group.parts[s.key] || ''} placeholder={s.hint} maxLength={300} onSave={(v) => run(() => api.updateGroup(group.id, { parts: { [s.key]: v } }))} />
+                        </label>
+                      ))}
+                  </div>
+                  <label className="field">
+                    <span>Anything else</span>
+                    <AutoField multiline rows={2} value={group.parts.notes || ''} placeholder="Other details about this outfit" onSave={(v) => run(() => api.updateGroup(group.id, { parts: { notes: v } }))} />
+                  </label>
+                </div>
+              ) : (
+                <label className="field">
+                  <span>{groupsConfig.descriptionLabel || 'Description'}</span>
+                  <AutoField multiline rows={2} value={group.description} placeholder={groupsConfig.descriptionPlaceholder} onSave={(description) => run(() => api.updateGroup(group.id, { description }))} />
+                </label>
+              )}
               <label className="field">
                 <span>{groupsConfig.usageLabel || 'Notes'}</span>
                 <AutoField value={group.usage} placeholder={groupsConfig.usagePlaceholder} onSave={(usage) => run(() => api.updateGroup(group.id, { usage }))} />
@@ -205,7 +317,7 @@ export default function ImageGallery({ entry, groupsConfig, onChange, onAdded })
         ) : (
           <button className="gallery-empty" onClick={addImages} disabled={busy}>
             <span className="empty-icon">🖼️</span>
-            <strong>{group ? `Add images of “${group.name}”` : 'Add images'}</strong>
+            <strong>{group ? `Add images of “${group.name}”` : groupsConfig ? 'Add main images' : 'Add images'}</strong>
             <span className="muted">Click to browse, or drag files here. Add several views: front, side, close-up…</span>
           </button>
         )}
@@ -261,24 +373,13 @@ export default function ImageGallery({ entry, groupsConfig, onChange, onAdded })
               <label className="field grow">
                 <span>{groupsConfig.singular}</span>
                 <select value={selected.group_id || ''} onChange={(e) => run(() => api.setImageGroup(selected.id, e.target.value || null))}>
-                  <option value="">— None —</option>
+                  <option value="">— Main images —</option>
                   {groups.map((g) => (
                     <option key={g.id} value={g.id}>{g.name}</option>
                   ))}
                 </select>
               </label>
             )}
-          </div>
-          <div className="chip-row">
-            {VIEW_LABELS.slice(0, 10).map((l) => (
-              <button
-                key={l}
-                className={`chip ${selected.view_label === l ? 'active' : ''}`}
-                onClick={() => run(() => api.updateImage(selected.id, { view_label: l }))}
-              >
-                {l}
-              </button>
-            ))}
           </div>
           <label className="field">
             <span>Caption / notes for this image <InfoTip text={HELP.caption} /></span>
@@ -290,14 +391,26 @@ export default function ImageGallery({ entry, groupsConfig, onChange, onAdded })
               onSave={(v) => run(() => api.updateImage(selected.id, { caption: v }))}
             />
           </label>
-          <div className="ai-box">
-            <div className="ai-box-title">🤖 AI vision description <InfoTip text={HELP.aiDescription} /></div>
-            {selected.ai_description ? (
-              <p>{selected.ai_description}</p>
-            ) : (
-              <p className="muted">Not described yet. Once the vision AI module is installed, it will describe images here automatically.</p>
-            )}
-          </div>
+          <label className="field">
+            <span>Description <InfoTip text={HELP.aiDescription} /></span>
+            <AutoField
+              multiline
+              rows={3}
+              value={selected.ai_description}
+              placeholder="What is in the picture. Write it yourself, or let the AI fill it in."
+              onSave={(v) => run(() => api.updateImage(selected.id, { ai_description: v }))}
+            />
+          </label>
+          {settings.aiEnabled && (
+            <button
+              className="btn btn-small ai-describe"
+              disabled={!!describing || !canDescribe}
+              title={canDescribe ? 'The AI looks at this picture and writes the description' : 'Let the AI change story cards first (Preferences → AI)'}
+              onClick={() => describe(selected.id)}
+            >
+              {describing === selected.id ? 'Looking…' : '✨ Fill with AI'}
+            </button>
+          )}
           <div className="row wrap">
             <button
               className="btn"

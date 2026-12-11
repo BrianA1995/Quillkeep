@@ -10,7 +10,8 @@ const { startServer } = require('../server/server.cjs');
 
 const base = process.env.APPDATA || path.join(os.homedir(), '.config');
 const either = (dir, name, old) => (fs.existsSync(path.join(dir, old)) ? path.join(dir, old) : path.join(dir, name));
-const appDir = either(base, 'Quillkeep', 'AI Story Telling');
+const own = path.join(__dirname, '..', 'quillkeep-settings');
+const appDir = fs.existsSync(path.join(own, 'settings.json')) ? own : either(base, 'Quillkeep', 'AI Story Telling');
 let libraryDir = either(path.join(os.homedir(), 'Documents'), 'Quillkeep Library', 'AI Story Telling Library');
 try {
   libraryDir = JSON.parse(fs.readFileSync(path.join(appDir, 'settings.json'), 'utf8')).libraryPath || libraryDir;

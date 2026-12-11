@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import MoreMenu from './MoreMenu.jsx';
 import { api, imgUrl } from '../api.js';
 import { useDialogs } from './Dialogs.jsx';
-import { AutoField, TagInput } from './Fields.jsx';
+import { AutoField, TagInput, TagWordContext } from './Fields.jsx';
 import ImageGallery from './ImageGallery.jsx';
 import LinkPickerModal from './LinkPickerModal.jsx';
 import ProfileSections from './ProfileSections.jsx';
@@ -81,20 +82,66 @@ export default function EntryDetail({ entryId, projectId, categories, projects, 
   const dialogs = useDialogs();
   const [entry, setEntry] = useState(null);
   const [showLinkPicker, setShowLinkPicker] = useState(false);
+  const [linkWord, setLinkWord] = useState(''); // highlighted words in a field, being linked to a card
   const settings = useSettings();
   const [galleryWidth, setGalleryWidth] = useGalleryWidth();
   const [review, setReview] = useState(null); // { title, pending, busyText }
   const [showJson, setShowJson] = useState(false);
 
-  const fillFromPictures = (imageIds) =>
+  // from the pictures when there are some, else from what is already written
+  const fill = ({ imageIds, section, title } = {}) =>
     setReview({
-      title: '✨ Fill in from pictures',
-      busyText: 'The AI is looking at the pictures… (this can take a minute with a model on your own computer)',
-      pending: api.aiFillFromImages({ projectId, entryId, imageIds }),
+      title: title ? `✨ Fill in “${title}”` : '✨ Fill with AI',
+      busyText: 'The AI is working… (this can take a minute with a model on your own computer)',
+      pending: api.aiFillFromImages({ projectId, entryId, imageIds, section }),
     });
+  // "Fill all sections": one request per section, one at a time, then one review
+  // of everything. Closing the window stops it before the next section.
+  const [progress, setProgress] = useState('');
+  const stopped = useRef(false);
+  const fillAll = (sections) => {
+    stopped.current = false;
+    const run = async () => {
+      const merged = { reply: '', proposals: [], rejected: [], applied: true };
+      let done = 0;
+      for (const [i, s] of sections.entries()) {
+        if (stopped.current) break;
+        setProgress(`The AI is working on section ${i + 1} of ${sections.length}: ${s.title}…`);
+        try {
+          const r = await api.aiFillFromImages({ projectId, entryId, section: s.key });
+          merged.proposals.push(...r.proposals.map((p) => ({ ...p, id: `${s.key}:${p.id}` })));
+          merged.rejected.push(...(r.rejected || []).map((x) => `${s.title}: ${x}`));
+          merged.applied = merged.applied && !!r.applied;
+          done += 1;
+        } catch (err) {
+          merged.rejected.push(`${s.title}: ${err.message}`);
+        }
+      }
+      setProgress('');
+      merged.reply = `Went through ${done} of ${sections.length} sections, one at a time.`;
+      return merged;
+    };
+    setReview({ title: '✨ Fill all sections', busyText: 'The AI is working…', pending: run() });
+  };
+  const canFill = (settings.aiCards || 'edit') === 'edit';
   // AI suggestions: offer to fill in the card whenever pictures are added.
   const onPicturesAdded = (ids) => {
-    if (settings.aiEnabled && settings.aiSuggestions && ids?.length) fillFromPictures(ids);
+    if (settings.aiEnabled && canFill && settings.aiSuggestions && ids?.length) fill({ imageIds: ids });
+  };
+  const [picturesHidden, setPicturesHidden] = useState(() => {
+    try {
+      return !!localStorage.getItem('card-pictures-hidden');
+    } catch {
+      return false;
+    }
+  });
+  const hidePictures = (hidden) => {
+    setPicturesHidden(hidden);
+    try {
+      localStorage.setItem('card-pictures-hidden', hidden ? '1' : '');
+    } catch {
+      /* convenience only */
+    }
   };
 
   const load = useCallback(() => api.getEntry(entryId).then(setEntry).catch(dialogs.error), [entryId, dialogs]);
@@ -217,6 +264,7 @@ export default function EntryDetail({ entryId, projectId, categories, projects, 
   }
 
   return (
+    <TagWordContext.Provider value={(word) => { setLinkWord(word); setShowLinkPicker(true); }}>
     <div className="page entry-page">
       <div className="entry-header">
         <button className="btn" onClick={onBack}>← Back</button>
@@ -228,40 +276,45 @@ export default function EntryDetail({ entryId, projectId, categories, projects, 
           <span className="pill">Project only</span>
         )}
         <div className="header-actions" data-tour="card-actions">
-          {settings.aiEnabled && entry.images.length > 0 && (
-            <button className="btn" onClick={() => fillFromPictures()} title={HELP.fillFromPictures}>✨ Fill from Pictures</button>
-          )}
-          <button className="btn" onClick={() => setShowJson(true)} title={HELP.cardJson}>{'{ }'} JSON</button>
-          <button className="btn" onClick={copyProfile} title={HELP.copyProfile}>📋 Copy Profile</button>
-          {inProject && !entry.is_global && <button className="btn" onClick={makeGlobal} title={HELP.makeGlobal}>🌐 Make Global</button>}
-          {inProject && entry.is_global && (
-            <>
-              <button className="btn" onClick={makeProjectCopy} title={HELP.makeCopy}>📄 Make Project Copy</button>
-              <button className="btn" onClick={removeFromProject}>Remove from Project</button>
-            </>
-          )}
-          {!inProject && (
-            <>
-              <button className="btn" onClick={addToProject}>➕ Add to Project…</button>
-              <button className="btn" onClick={copyIntoProject}>📄 Copy into Project…</button>
-            </>
-          )}
-          <button className="btn btn-ghost-danger" onClick={remove}>🗑 Delete</button>
+          {!inProject && <button className="btn" onClick={addToProject}>➕ Add to Project…</button>}
+          <MoreMenu
+            items={[
+              { label: '📋 Copy profile', onClick: copyProfile, title: HELP.copyProfile },
+              { label: '{ } Edit as JSON…', onClick: () => setShowJson(true), title: HELP.cardJson },
+              inProject && !entry.is_global && { label: '🌐 Make global', onClick: makeGlobal, title: HELP.makeGlobal },
+              inProject && entry.is_global && { label: '📄 Make project copy', onClick: makeProjectCopy, title: HELP.makeCopy },
+              inProject && entry.is_global && { label: 'Remove from project', onClick: removeFromProject },
+              !inProject && { label: '📄 Copy into project…', onClick: copyIntoProject },
+              { label: '🗑 Delete', onClick: remove, danger: true },
+            ]}
+          />
         </div>
       </div>
 
-      <div className="entry-layout" style={{ '--gallery-w': `${galleryWidth}px` }}>
-        <div className="gallery-column" data-tour="gallery">
-          <ImageGallery entry={entry} groupsConfig={template.groups} onAdded={onPicturesAdded} onChange={() => { load(); onChanged(); }} />
-        </div>
-        <div
-          className="panel-resizer"
-          role="separator"
-          aria-orientation="vertical"
-          title="Drag to make the pictures bigger or smaller (double-click to reset)"
-          onPointerDown={(e) => startResize(e, galleryWidth, setGalleryWidth)}
-          onDoubleClick={() => setGalleryWidth(GALLERY_DEFAULT)}
-        />
+      <div className={`entry-layout ${picturesHidden ? 'pictures-hidden' : ''}`} style={{ '--gallery-w': `${galleryWidth}px` }}>
+        {picturesHidden ? (
+          <button className="pictures-bar" data-tour="gallery" onClick={() => hidePictures(false)} title="Show the pictures">
+            <span>▸ Pictures ({entry.images.length})</span>
+            {entry.images.slice(0, 6).map((i) => (
+              <img key={i.id} src={imgUrl(i.thumb_path || i.file_path)} alt="" />
+            ))}
+          </button>
+        ) : (
+          <>
+            <div className="gallery-column" data-tour="gallery">
+              <button className="btn btn-small hide-pictures" onClick={() => hidePictures(true)}>▾ Hide pictures</button>
+              <ImageGallery entry={entry} groupsConfig={template.groups} onAdded={onPicturesAdded} onChange={() => { load(); onChanged(); }} />
+            </div>
+            <div
+              className="panel-resizer"
+              role="separator"
+              aria-orientation="vertical"
+              title="Drag to make the pictures bigger or smaller (double-click to reset)"
+              onPointerDown={(e) => startResize(e, galleryWidth, setGalleryWidth)}
+              onDoubleClick={() => setGalleryWidth(GALLERY_DEFAULT)}
+            />
+          </>
+        )}
 
         <section className="entry-fields" data-tour="profile">
           <div className="row top-fields">
@@ -285,6 +338,9 @@ export default function EntryDetail({ entryId, projectId, categories, projects, 
             projectId={projectId}
             onOpenEntry={onOpenEntry}
             onChanged={() => { load(); onChanged(); }}
+            onFill={settings.aiEnabled ? fill : null}
+            onFillAll={settings.aiEnabled ? fillAll : null}
+            canFill={canFill}
           />
 
           <div className="field">
@@ -358,9 +414,14 @@ export default function EntryDetail({ entryId, projectId, categories, projects, 
         <LinkPickerModal
           entry={entry}
           projectId={projectId}
-          onClose={() => setShowLinkPicker(false)}
+          initialRole={linkWord}
+          onClose={() => {
+            setShowLinkPicker(false);
+            setLinkWord('');
+          }}
           onLinked={() => {
             setShowLinkPicker(false);
+            setLinkWord('');
             load();
           }}
         />
@@ -378,8 +439,12 @@ export default function EntryDetail({ entryId, projectId, categories, projects, 
       {review && (
         <AiReviewModal
           {...review}
+          busyText={progress || review.busyText}
           projectId={projectId}
-          onClose={() => setReview(null)}
+          onClose={() => {
+            stopped.current = true;
+            setReview(null);
+          }}
           onApplied={() => {
             load();
             onChanged();
@@ -387,5 +452,6 @@ export default function EntryDetail({ entryId, projectId, categories, projects, 
         />
       )}
     </div>
+    </TagWordContext.Provider>
   );
 }

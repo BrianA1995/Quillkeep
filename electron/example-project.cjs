@@ -4,7 +4,7 @@
 function createExampleProject(store) {
   const p = store.createProject({
     name: 'Example: The Lantern Keeper',
-    description: 'A small example to explore. Change anything, or delete it (🗑 Delete, top right) when you are ready to start your own.',
+    description: 'A small example to explore. Change anything, or delete it (⋯ More → Delete this book, top right) when you are ready to start your own.',
     preset: 'fantasy',
   });
   const card = (categoryId, name, summary, details) => {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, imgUrl } from '../api.js';
+import { api, imgUrl, onEvent } from '../api.js';
 import { HELP } from '../help.js';
 import { buildTerms, findMentions } from '../mentions.mjs';
 import { useDialogs } from './Dialogs.jsx';
@@ -7,17 +7,23 @@ import { AutoField } from './Fields.jsx';
 import EntryPickerModal from './EntryPickerModal.jsx';
 import InfoTip from './InfoTip.jsx';
 import StoryEditor from './StoryEditor.jsx';
+import StoryPictures from './StoryPictures.jsx';
 import ExportStoryModal from './ExportStoryModal.jsx';
 import { countWords as words } from '../storyText.js';
 import TagPopover from './TagPopover.jsx';
+import { useMenu } from '../useMenu.js';
+import { recall, remember } from '../storage.js';
 
 const LEVELS = ['Act', 'Chapter', 'Scene'];
 
-export default function StoryView({ projectId, projectName, nodeId, onSelectNode, onOpenEntry, version }) {
+export default function StoryView({ projectId, projectName, nodeId, onSelectNode, onOpenEntry, onShown, version }) {
   const dialogs = useDialogs();
   const [data, setData] = useState(null);
   const [selection, setSelection] = useState(null); // [start, end]
   const [picking, setPicking] = useState(null); // word being tagged
+  const [spot, setSpot] = useState(null); // where in the text it was selected: { start, end }
+  const [menu, setMenu] = useMenu(); // right-click menu: { x, y, term, spot }
+  const [rowMenu, setRowMenu] = useMenu(); // the outline's menu: { x, y, id }
   const [exporting, setExporting] = useState(false);
   const [pop, setPop] = useState(null); // { mention, x, y }: a clicked tag
   const editorApi = useRef(null);
@@ -58,6 +64,42 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
     setPop(null);
   }, [node?.id]);
 
+  // Tell the AI panel which section is open, and save typing when it asks.
+  useEffect(() => {
+    onShown?.(node?.id ?? null);
+    return () => onShown?.(null);
+  }, [node?.id, onShown]);
+  useEffect(() => {
+    window.addEventListener('story:flush', flush);
+    window.addEventListener('story:pictures', load); // the AI read some
+    return () => {
+      window.removeEventListener('story:flush', flush);
+      window.removeEventListener('story:pictures', load);
+    };
+  }, [flush, load]);
+  // An applied AI change goes into the open editor, where Ctrl+Z can undo it.
+  const shownId = useRef(null);
+  shownId.current = node?.id;
+  useEffect(
+    () =>
+      onEvent('data:changed', (changed) => {
+        if (!changed?.story?.length) return;
+        // reload for any change, so another section is never edited from an old copy
+        const shownChanged = changed.story.includes(shownId.current);
+        if (shownChanged) {
+          clearTimeout(timer.current);
+          pending.current = null;
+        } else flush();
+        api.storyData(projectId).then((fresh) => {
+          setData(fresh);
+          const updated = fresh.nodes.find((n) => n.id === shownId.current);
+          if (updated && shownChanged) editorApi.current?.setContent(updated.content);
+        }).catch(dialogs.error);
+      }),
+    [projectId, dialogs, flush]
+  );
+
+
   if (!data) return <p className="muted">Loading story…</p>;
 
   const childrenOf = (parentId) => data.nodes.filter((n) => n.parent_id === parentId);
@@ -74,20 +116,11 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
 
   // Which drop-downs are closed is a per-computer convenience.
   const openKey = `story-closed-${projectId}`;
-  let closed = [];
-  try {
-    closed = JSON.parse(localStorage.getItem(openKey) || '[]');
-  } catch {
-    closed = [];
-  }
+  const closed = recall(openKey, []);
   function setOpen(id, open) {
     const next = closed.filter((x) => x !== id);
     if (!open) next.push(id);
-    try {
-      localStorage.setItem(openKey, JSON.stringify(next));
-    } catch {
-      /* convenience only */
-    }
+    remember(openKey, next);
     setData((d) => ({ ...d }));
   }
 
@@ -132,17 +165,38 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
       const isOpen = !closed.includes(n.id);
       return (
         <div key={n.id}>
-          <div className={`story-row ${node?.id === n.id ? 'active' : ''}`} style={{ paddingLeft: 4 + depth * 16 }}>
+          <div
+            className={`story-row ${node?.id === n.id ? 'active' : ''}`}
+            style={{ paddingLeft: 4 + depth * 16 }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setRowMenu({ x: e.clientX, y: e.clientY, id: n.id });
+            }}
+          >
             <button className="story-twist" disabled={!kids} onClick={() => setOpen(n.id, !isOpen)} title={isOpen ? 'Close' : 'Open'}>
               {kids ? (isOpen ? '▾' : '▸') : '·'}
             </button>
             <button className="story-title truncate" onClick={() => onSelectNode(n.id)} title={n.title}>{n.title}</button>
             <span className="story-actions">
-              <button title="Add inside" onClick={() => addNode(n)}>＋</button>
-              <button title="Move up" onClick={() => moveNode(n, -1)}>↑</button>
-              <button title="Move down" onClick={() => moveNode(n, 1)}>↓</button>
-              <button title="Delete" onClick={() => removeNode(n)}>🗑</button>
+              <button
+                title="Add inside, move, delete (or right-click)"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const r = e.currentTarget.getBoundingClientRect();
+                  setRowMenu({ x: r.left, y: r.bottom + 2, id: n.id });
+                }}
+              >
+                ⋯
+              </button>
             </span>
+            {rowMenu?.id === n.id && (
+              <div className="context-menu" style={{ left: rowMenu.x, top: rowMenu.y }} onClick={(e) => e.stopPropagation()}>
+                <button onClick={() => { setRowMenu(null); addNode(n); }}>＋ Add inside</button>
+                <button onClick={() => { setRowMenu(null); moveNode(n, -1); }}>↑ Move up</button>
+                <button onClick={() => { setRowMenu(null); moveNode(n, 1); }}>↓ Move down</button>
+                <button className="danger" onClick={() => { setRowMenu(null); removeNode(n); }}>🗑 Delete</button>
+              </div>
+            )}
           </div>
           {isOpen && renderTree(n.id, depth + 1)}
         </div>
@@ -169,12 +223,17 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
 
   // What the cursor or selection is on.
   let selected = '';
+  let selectedAt = null;
   let clicked = null;
   if (selection) {
     const [start, end] = selection;
     if (end > start) {
       const text = node.plain.slice(start, end).trim().replace(/^[“"(]+|[.,;:!?”")]+$/g, '').replace(/['’]s$/, '');
-      if (text.length > 1 && text.length <= 60 && !text.includes('\n')) selected = text;
+      if (text.length > 1 && text.length <= 60 && !text.includes('\n')) {
+        selected = text;
+        const at = Math.max(node.plain.slice(start, end).indexOf(text), 0);
+        selectedAt = { start: start + at, end: start + at + text.length };
+      }
     } else clicked = mentions.find((m) => start >= m.start && start <= m.end) || null;
   }
   const word = selected || (!pop && clicked?.term); // the tag window shows the same choices
@@ -182,20 +241,28 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
   const tag = (term, entryId, groupId = null) => run(() => api.setStoryTerm(projectId, term, entryId, groupId)).then(() => setSelection(null));
 
   // After choosing a card that has outfits (or areas…), optionally pick one.
-  async function tagWithGroup(term, entryId) {
+  async function tagWithGroup(term, entryId, at = null) {
     const e = byId.get(entryId);
     if (!e?.groups.length) return tag(term, entryId);
     const label = (e.groupLabel || 'Outfit').toLowerCase();
+    const choices = [{ value: '', label: 'Not set' }, ...e.groups.map((g) => ({ value: g.id, label: g.name }))];
     const values = await dialogs.form({
       title: `“${term}”: ${e.name}`,
       okLabel: 'Tag',
-      message: `Is “${term}” itself a name for one of ${e.name}’s ${label}s? That applies to every “${term}” in the story. (To set what ${e.name} is wearing at one spot, click their tagged name instead.)`,
-      fields: [{
-        name: 'groupId', label: e.groupLabel || 'Outfit', type: 'select', value: '',
-        options: [{ value: '', label: `Just ${e.name}` }, ...e.groups.map((g) => ({ value: g.id, label: g.name }))],
-      }],
+      message: `Is “${term}” itself a name for one of ${e.name}’s ${label}s? That applies to every “${term}” in the story. ${at ? `Below, you can also set what ${e.name} is wearing at this one spot.` : `(To set what ${e.name} is wearing at one spot, click their tagged name.)`}`,
+      fields: [
+        ...(at ? [{ name: 'here', label: `${e.groupLabel || 'Outfit'} at this spot`, type: 'select', value: '', options: choices }] : []),
+        {
+          name: 'groupId', label: `Every “${term}” always means`, type: 'select', value: '',
+          options: [{ value: '', label: `Just ${e.name}` }, ...e.groups.map((g) => ({ value: g.id, label: g.name }))],
+        },
+      ],
     });
-    if (values) return tag(term, entryId, values.groupId || null);
+    if (!values) return undefined;
+    await tag(term, entryId, values.groupId || null);
+    // the outfit, area or variant worn at the highlighted spot only
+    if (at && values.here && !values.groupId) editorApi.current?.wear(at, entryId, values.here);
+    return undefined;
   }
 
   async function newCardFor(term) {
@@ -251,8 +318,16 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
         </div>
         <div className="meta">{words(node.plain)} words · {words(data.nodes.map((n) => n.plain).join(' '))} in the whole project</div>
 
+        <StoryPictures
+          key={`pictures-${node.id}`}
+          projectId={projectId}
+          node={node}
+          entries={data.entries}
+          onChange={() => load().then(() => window.dispatchEvent(new Event('story:pictures-changed')))}
+        />
+
         <div className="tag-bar">
-          {!word && <span className="meta">Names are tagged automatically. Click one to open its card, or select any word to tag it. <InfoTip text={HELP.storyTags} /></span>}
+          {!word && <span className="meta">Names are tagged automatically. Click one to open its card, or select any word and right-click it to tag it. <InfoTip text={HELP.storyTags} /></span>}
           {word && (
             <>
               <strong>“{word}”</strong>
@@ -278,6 +353,11 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
           onChange={edit}
           onSelect={(a, b) => setSelection([a, b])}
           onClickTag={setPop}
+          onContext={({ x, y }) => {
+            if (!selected) return false;
+            setMenu({ x, y, term: selected, spot: selectedAt });
+            return true;
+          }}
           apiRef={editorApi}
           outfitName={(card, group) => {
             const name = groupName(card, group);
@@ -346,17 +426,31 @@ export default function StoryView({ projectId, projectName, nodeId, onSelectNode
       {exporting && (
         <ExportStoryModal projectId={projectId} nodes={data.nodes} currentId={node.id} projectName={projectName} onClose={() => setExporting(false)} />
       )}
+      {menu && (
+        <div className="context-menu" style={{ left: menu.x, top: menu.y }} onClick={(e) => e.stopPropagation()}>
+          <button onClick={() => { setSpot(menu.spot); setPicking(menu.term); setMenu(null); }}>🏷 Tag “{menu.term}” as a card…</button>
+          <button onClick={() => { newCardFor(menu.term); setMenu(null); }}>＋ New card for “{menu.term}”…</button>
+          <button onClick={() => { tag(menu.term, null); setMenu(null); }}>🚫 Don’t tag “{menu.term}”</button>
+          <hr />
+          <button onClick={() => { document.execCommand('copy'); setMenu(null); }}>Copy</button>
+          <button onClick={() => { document.execCommand('cut'); setMenu(null); }}>Cut</button>
+        </div>
+      )}
       {picking && (
         <EntryPickerModal
           single
           title={`Who or what is “${picking}”?`}
           hint="Remembered for the whole story."
           projectId={projectId}
-          onClose={() => setPicking(null)}
+          onClose={() => {
+            setPicking(null);
+            setSpot(null);
+          }}
           onPick={([id]) => {
             const term = picking;
             setPicking(null);
-            tagWithGroup(term, id);
+            tagWithGroup(term, id, spot);
+            setSpot(null);
           }}
         />
       )}

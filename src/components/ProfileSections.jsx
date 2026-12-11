@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { useDialogs } from './Dialogs.jsx';
 import { AutoField } from './Fields.jsx';
 import InfoTip from './InfoTip.jsx';
 import { HELP } from '../help.js';
+import SectionPromptModal from './SectionPromptModal.jsx';
+import { useMenu } from '../useMenu.js';
+import { recall, remember } from '../storage.js';
 
 const parseList = (value) => {
   if (!value) return [];
@@ -134,26 +137,21 @@ function CustomDetail({ detail, onRename, onSave, onRemove }) {
 
 const isFilled = (d) => d && d.value && d.value !== '[]';
 
-export default function ProfileSections({ entry, template, projectId, onChanged, onOpenEntry }) {
+export default function ProfileSections({ entry, template, projectId, onChanged, onOpenEntry, onFill, onFillAll, canFill }) {
   const dialogs = useDialogs();
   const storageKey = `profile-open-${entry.template_kind}`;
   const [open, setOpen] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(storageKey));
-      if (Array.isArray(saved)) return new Set(saved);
-    } catch {
-      // ignore unreadable storage
-    }
-    return new Set(['overview', 'basics']);
+    const saved = recall(storageKey, null);
+    return new Set(Array.isArray(saved) ? saved : ['overview']);
   });
-  const refs = useRef({});
+  const [menu, setMenu] = useMenu(); // right-click menu: { x, y, section }
+  const [promptFor, setPromptFor] = useState(null);
+  const fillTip = canFill
+    ? 'The AI suggests details, from the card’s pictures or from what is already written. Nothing is saved until you approve it.'
+    : 'Set Story cards to “Can see and edit” in Preferences → AI to use this.';
 
   useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify([...open]));
-    } catch {
-      // storage is a convenience only
-    }
+    remember(storageKey, [...open]);
   }, [open, storageKey]);
 
   const run = async (fn) => {
@@ -211,13 +209,6 @@ export default function ProfileSections({ entry, template, projectId, onChanged,
     const next = new Set(open);
     next.has(key) ? next.delete(key) : next.add(key);
     setOpen(next);
-  };
-
-  const jumpTo = (key) => {
-    const next = new Set(open);
-    next.add(key);
-    setOpen(next);
-    setTimeout(() => refs.current[key]?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
   };
 
   async function addDetail(section) {
@@ -282,28 +273,40 @@ export default function ProfileSections({ entry, template, projectId, onChanged,
           Profile <InfoTip text={HELP.profile} />
           <span className="meta"> · {totalFilled} detail{totalFilled === 1 ? '' : 's'} written</span>
         </h3>
-        <div className="row">
-          <button className="btn btn-small" onClick={() => setOpen(new Set(sections.map((s) => s.key)))}>Expand all</button>
-          <button className="btn btn-small" onClick={() => setOpen(new Set())}>Collapse all</button>
-        </div>
-      </div>
-
-      <div className="section-nav">
-        {sections.map((s) => (
-          <button key={s.key} className={`section-chip ${s.filled ? 'has-content' : ''}`} onClick={() => jumpTo(s.key)}>
-            {s.icon} {s.title}
-            {s.total > 0 && <span className="count">{s.filled}/{s.total}</span>}
+        <div className="row wrap">
+          {onFill && (
+            <button className="btn btn-small btn-primary" disabled={!canFill} title={fillTip} onClick={() => onFill()}>✨ Fill with AI</button>
+          )}
+          {onFillAll && (
+            <button
+              className="btn btn-small btn-primary"
+              disabled={!canFill}
+              title="Sends each section to the AI one at a time, then shows everything it came back with for you to approve."
+              onClick={() => onFillAll(sections.filter((s) => s.key !== '__other' && !s.custom && s.fields.length).map((s) => ({ key: s.key, title: s.title })))}
+            >
+              ✨ Fill all sections
+            </button>
+          )}
+          <button className="btn btn-small" onClick={() => setOpen(new Set(open.size ? [] : sections.map((s) => s.key)))}>
+            {open.size ? 'Collapse all' : 'Expand all'}
           </button>
-        ))}
-        <button className="section-chip add" onClick={addSection}>＋ Section</button>
-        <InfoTip text={`${HELP.sectionNav} ${HELP.addSection}`} />
+          <button className="btn btn-small" title={HELP.addSection} onClick={addSection}>＋ Section</button>
+        </div>
       </div>
 
       {sections.map((s) => {
         const isOpen = open.has(s.key);
         return (
-          <div key={s.key} className={`bucket ${isOpen ? 'open' : ''}`} ref={(el) => (refs.current[s.key] = el)}>
-            <div className="bucket-head" onClick={() => toggle(s.key)}>
+          <div key={s.key} className={`bucket ${isOpen ? 'open' : ''}`}>
+            <div
+              className="bucket-head"
+              onClick={() => toggle(s.key)}
+              onContextMenu={(e) => {
+                if (!onFill || s.custom || s.key === '__other') return;
+                e.preventDefault();
+                setMenu({ x: e.clientX, y: e.clientY, section: s });
+              }}
+            >
               <span className="chevron">{isOpen ? '▾' : '▸'}</span>
               <span className="bucket-icon">{s.icon}</span>
               {s.custom && isOpen ? (
@@ -311,12 +314,7 @@ export default function ProfileSections({ entry, template, projectId, onChanged,
                   <AutoField className="bucket-title-input" value={s.title} maxLength={60} onSave={(t) => run(() => api.renameSection(s.sectionId, t))} />
                 </span>
               ) : (
-                <span className="bucket-title grow">{s.title}</span>
-              )}
-              {s.total > 0 && (
-                <span className="bucket-progress" title={`${s.filled} of ${s.total} filled in`}>
-                  <span style={{ width: `${(s.filled / s.total) * 100}%` }} />
-                </span>
+                <span className={`bucket-title grow ${s.filled ? '' : 'empty'}`}>{s.title}</span>
               )}
               <span className="meta">{s.filled}/{s.total}</span>
               {s.custom && (
@@ -366,7 +364,15 @@ export default function ProfileSections({ entry, template, projectId, onChanged,
                   ))}
                 </div>
                 {s.key !== '__other' && (
-                  <div className="row">
+                  <div className="row wrap">
+                    {onFill && (
+                      <button className="btn btn-small" disabled={!canFill} title={fillTip} onClick={() => onFill({ section: s.key, title: s.title })}>
+                        ✨ Fill this section
+                      </button>
+                    )}
+                    {onFill && !s.custom && (
+                      <button className="btn btn-small" title="Change the message the AI gets for this section (or right-click the section title)" onClick={() => setPromptFor(s)}>✎ AI prompt</button>
+                    )}
                     <button className="btn btn-small add-detail" onClick={() => addDetail(s)}>＋ Add a detail</button>
                     <InfoTip text={HELP.addDetail} />
                   </div>
@@ -376,6 +382,14 @@ export default function ProfileSections({ entry, template, projectId, onChanged,
           </div>
         );
       })}
+
+      {menu && (
+        <div className="context-menu" style={{ left: menu.x, top: menu.y }} onClick={(e) => e.stopPropagation()}>
+          <button onClick={() => { setPromptFor(menu.section); setMenu(null); }}>✎ Edit AI prompt…</button>
+          <button disabled={!canFill} onClick={() => { onFill({ section: menu.section.key, title: menu.section.title }); setMenu(null); }}>✨ Fill this section</button>
+        </div>
+      )}
+      {promptFor && <SectionPromptModal entryId={entry.id} section={promptFor.key} title={promptFor.title} onClose={() => setPromptFor(null)} />}
     </div>
   );
 }

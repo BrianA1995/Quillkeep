@@ -27,6 +27,7 @@ const TEMPLATES = {
       singular: 'Outfit',
       plural: 'Outfits',
       icon: '🧥',
+      parts: require('./outfit.cjs').SLOTS, // an outfit is a set of pieces: top, bottom, shoes, makeup…
       descriptionLabel: 'Pieces, colors & materials',
       descriptionPlaceholder: 'e.g. Long navy greatcoat with brass buttons, grey scarf, worn leather boots',
       usageLabel: 'When / where they wear it',

@@ -1,15 +1,10 @@
 import { useState } from 'react';
 import InfoTip from './InfoTip.jsx';
 import { HELP } from '../help.js';
+import { recall, remember } from '../storage.js';
 
 const CLOSED_KEY = 'sidebar-closed-series';
-function loadClosed() {
-  try {
-    return JSON.parse(localStorage.getItem(CLOSED_KEY) || '[]');
-  } catch {
-    return [];
-  }
-}
+const loadClosed = () => recall(CLOSED_KEY, []);
 
 export default function Sidebar({
   projects, series, current, libraryPath, onHome, onGlobal, onProject, onNewProject, onNewSeries, onEditSeries, onDeleteSeries,
@@ -19,11 +14,7 @@ export default function Sidebar({
   const toggle = (id) => {
     const next = closed.includes(id) ? closed.filter((x) => x !== id) : [...closed, id];
     setClosed(next);
-    try {
-      localStorage.setItem(CLOSED_KEY, JSON.stringify(next));
-    } catch {
-      /* convenience only */
-    }
+    remember(CLOSED_KEY, next);
   };
 
   const book = (p, nested) => (

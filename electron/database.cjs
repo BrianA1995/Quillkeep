@@ -215,6 +215,77 @@ const MIGRATIONS = [
   `
   DROP TABLE story_wearing;
   `,
+
+  // v10: pictures of what a story section is about, in order. picture_mode says
+  // whether they are moments one after another, or views of a single moment.
+  // note is the writer's own words; seen is what the AI saw in the picture.
+  `
+  CREATE TABLE story_images (
+    id TEXT PRIMARY KEY,
+    node_id TEXT NOT NULL REFERENCES story_nodes(id) ON DELETE CASCADE,
+    file_path TEXT NOT NULL,
+    thumb_path TEXT,
+    original_name TEXT NOT NULL DEFAULT '',
+    sha256 TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    note TEXT NOT NULL DEFAULT '',
+    seen TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_story_images_node ON story_images(node_id, sort_order);
+  ALTER TABLE story_nodes ADD COLUMN picture_mode TEXT NOT NULL DEFAULT 'sequence';
+  `,
+
+  // v11: saved AI conversations. project_id NULL = the Global Library's.
+  // The first `summarized` messages are covered by `summary`.
+  `
+  CREATE TABLE ai_chats (
+    id TEXT PRIMARY KEY,
+    project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,
+    title TEXT NOT NULL DEFAULT '',
+    messages TEXT NOT NULL DEFAULT '[]',
+    summary TEXT NOT NULL DEFAULT '',
+    summarized INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_chats_project ON ai_chats(project_id, updated_at);
+  `,
+
+  // v12: an outfit is kept as pieces (top, bottom, shoes, makeup…) as JSON.
+  `
+  ALTER TABLE image_groups ADD COLUMN parts TEXT NOT NULL DEFAULT '';
+  `,
+
+  // v13: each story's own writing style (detail, tone, words to use or avoid, a sample), as JSON.
+  `
+  ALTER TABLE projects ADD COLUMN writing_style TEXT NOT NULL DEFAULT '';
+  `,
+
+  // v14: the writer's own AI prompt for a section of a category's cards.
+  `
+  CREATE TABLE ai_section_prompts (
+    category_id TEXT NOT NULL,
+    section_key TEXT NOT NULL,
+    prompt TEXT NOT NULL DEFAULT '',
+    use_pictures INTEGER,
+    PRIMARY KEY (category_id, section_key)
+  );
+  `,
+
+  // v15: cards the writer tagged in a story picture (who or what is in it), as JSON.
+  `
+  ALTER TABLE story_images ADD COLUMN tags TEXT NOT NULL DEFAULT '[]';
+  `,
+
+  // v16: a picture can be another view of the one before it (same_moment), so one section can hold a
+  // sequence and several views of a moment. A section that was all "views" keeps that: all but its first.
+  `
+  ALTER TABLE story_images ADD COLUMN same_moment INTEGER NOT NULL DEFAULT 0;
+  UPDATE story_images SET same_moment = 1
+    WHERE node_id IN (SELECT id FROM story_nodes WHERE picture_mode = 'views')
+      AND id NOT IN (SELECT id FROM story_images s2 WHERE s2.sort_order = (SELECT MIN(sort_order) FROM story_images s3 WHERE s3.node_id = s2.node_id));
+  `,
 ];
 
 const { BUILTIN_CATEGORIES } = require('./templates.cjs');

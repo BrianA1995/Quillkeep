@@ -55,6 +55,8 @@ keep backups of your writing (**File → Back Up Library…**).
 - Connections between entries (e.g. the characters and locations in a scene)
 - Scene ordering, tags and full-text search
 - A local library folder you can change in **Preferences**, with automatic database backups
+- Pictures on chapters and scenes (moments in order, or views of one scene) that the optional AI can write from
+- Saved AI chats with a memory meter and compaction, and `@` tags for cards and outfits
 - An **Old Book** look by default (parchment and leather), with Light and Dark themes available in Preferences
 
 See [CHANGELOG.md](CHANGELOG.md) for the full list of changes, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it is built.
@@ -84,11 +86,30 @@ npm run web        # use it as a web app in your browser on this computer
 ## AI assistant (optional)
 
 1. Choose a provider in **Preferences → AI**:
-   - **Ollama** (free, private): install [Ollama](https://ollama.com/) and run `ollama pull llama3.1`.
+   - **On this computer** (free, private): get the engine once (below), then click **Download** on a model.
    - **Anthropic (Claude)**, **OpenAI** or **Google Gemini**: paste an API key from that company.
-   - Any **OpenAI-compatible** service (OpenRouter, LM Studio, …): enter its address and key.
+   - Any **OpenAI-compatible** service (OpenRouter, LM Studio, Ollama, …): enter its address and key.
 2. Flip the **AI Assistant** switch in the sidebar and pick a model.
 3. Open a project, add the entries you want it to work with to **Context**, and tell it what you want.
+
+### Models on this computer
+
+One model can do everything. Or choose a second **Model for looking at pictures** in Preferences → AI:
+it only describes pictures, and your main model, which may be a text-only story model such as Muse 12B,
+writes the story, fills in the cards and checks the writing. Only one model is in memory at a time.
+
+**📚 Create full story** (AI panel, with Story set to "Can see and edit"): say what the story is about and what each
+chapter is about (with pictures and tags if you like), and the AI plans and writes every scene as its own new section
+for you to edit.
+
+Quillkeep runs models with [llama.cpp](https://github.com/ggml-org/llama.cpp/releases)'s `llama-server`,
+which is not included. On 64-bit Windows, **Download engine** in Preferences → AI fetches a fixed release,
+checks it and unpacks it into `models\llama.cpp\`. You can also unzip one there yourself, or point
+Preferences → AI to your own copy.
+
+The `models` folder is in the project folder when run from source, and next to `Quillkeep.exe` in the
+download. It is ignored by Git. Each subfolder holding a `.gguf` file is a model; add its `mmproj` file
+so it can see pictures.
 
 ## Demo story
 
@@ -112,3 +133,7 @@ Quillkeep Library\
 ```
 
 To back up everything, use **File → Back Up Library…** or copy that folder.
+
+Preferences are kept separately by each copy of the app, in a `quillkeep-settings` folder next to
+`Quillkeep.exe` (or in the project folder when run from source). A new copy starts with the default
+preferences, using the library in `Documents\Quillkeep Library`. To move your preferences to a new version, copy that folder.

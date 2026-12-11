@@ -4,8 +4,9 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const CHANNELS = [
   'app:info', 'settings:set', 'desktop:connectServer',
   'desktop:webStatus', 'desktop:openWeb', 'desktop:shareWeb', 'desktop:stopWeb', 'desktop:openGuide',
+  'desktop:openModelsDir', 'desktop:chooseModelsDir', 'desktop:chooseEngine',
   'library:change', 'library:openFolder', 'library:backup',
-  'projects:list', 'projects:get', 'projects:create', 'projects:update', 'projects:delete',
+  'projects:list', 'projects:get', 'projects:create', 'projects:update', 'projects:getStyle', 'projects:setStyle', 'projects:delete',
   'categories:list', 'categories:create', 'categories:update', 'categories:delete',
   'categories:setHidden', 'categories:applyPreset', 'entries:refOptions',
   'entries:list', 'entries:get', 'entries:create', 'entries:update', 'entries:delete', 'entries:reorder',
@@ -18,12 +19,14 @@ const CHANNELS = [
   'entries:profile', 'entries:profileText',
   'series:list', 'series:create', 'series:update', 'series:delete', 'series:reorderBooks', 'projects:importFromBook',
   'story:data', 'story:create', 'story:update', 'story:delete', 'story:reorder', 'story:setTerm', 'story:removeTerm',
-  'ai:status', 'ai:ask', 'ai:apply', 'ai:fillFromImages', 'ai:pull', 'ai:load', 'ai:jobs',
+  'storyImages:pick', 'storyImages:import', 'storyImages:update', 'storyImages:delete', 'storyImages:reorder', 'story:pictureMode',
+  'ai:readPictures', 'ai:describePicture', 'ai:describeOutfit', 'ai:getSectionPrompt', 'ai:setSectionPrompt', 'ai:writeFromPictures', 'ai:compact', 'chats:list', 'chats:get', 'chats:save', 'chats:delete',
+  'ai:status', 'ai:ask', 'ai:writeStory', 'ai:stopStory', 'ai:apply', 'ai:fillFromImages', 'ai:download', 'ai:cancel', 'ai:load', 'ai:jobs',
   'cards:json', 'cards:fromJson', 'projects:json', 'projects:createExample',
   'links:add', 'links:update', 'links:remove', 'links:candidates',
 ];
 
-const EVENTS = ['menu:newProject', 'menu:preferences', 'menu:connectServer', 'menu:shareWeb', 'menu:tour', 'menu:aiSetup', 'library:changed', 'settings:changed', 'data:changed'];
+const EVENTS = ['menu:newProject', 'menu:preferences', 'menu:connectServer', 'menu:shareWeb', 'menu:tour', 'menu:aiSetup', 'library:changed', 'settings:changed', 'ai:progress', 'data:changed'];
 
 contextBridge.exposeInMainWorld('storyApi', {
   invoke: (channel, ...args) => {

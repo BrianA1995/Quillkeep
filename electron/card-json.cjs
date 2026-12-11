@@ -130,4 +130,19 @@ function projectJson(store, projectId) {
   };
 }
 
-module.exports = { cardJson, cardSchema, cardToAction, projectJson, parseValue };
+// The ids that still name a card ({found}) and the ones that do not ({missing}): panels can remember deleted cards.
+function existing(store, ids) {
+  const found = [];
+  const missing = [];
+  for (const id of new Set(ids || [])) {
+    try {
+      store.getEntry(id);
+      found.push(id);
+    } catch {
+      missing.push(id);
+    }
+  }
+  return { found, missing };
+}
+
+module.exports = { existing, cardJson, cardSchema, cardToAction, projectJson };

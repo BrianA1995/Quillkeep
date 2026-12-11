@@ -5,16 +5,18 @@ import EntryDetail from './EntryDetail.jsx';
 import AddGlobalModal from './AddGlobalModal.jsx';
 import CategoryBuilder from './CategoryBuilder.jsx';
 import ProjectCategoriesModal from './ProjectCategoriesModal.jsx';
+import MoreMenu from './MoreMenu.jsx';
 import InfoTip from './InfoTip.jsx';
 import StoryView from './StoryView.jsx';
 import ImportFromBookModal from './ImportFromBookModal.jsx';
 import { HELP } from '../help.js';
 
-export default function Workspace({ projectId, projects, series = [], onProjectsChanged, onLeave, onEntryChange, openRequest, dataVersion }) {
+export default function Workspace({ projectId, projects, series = [], onProjectsChanged, onLeave, onEntryChange, onStoryChange, openRequest, dataVersion }) {
   const dialogs = useDialogs();
   const isGlobal = projectId === null;
   const [project, setProject] = useState(null);
   const [categories, setCategories] = useState([]);
+  const [showEmpty, setShowEmpty] = useState(false);
   const [categoryId, setCategoryId] = useState(null); // null = all categories
   const [entries, setEntries] = useState([]);
   const [search, setSearch] = useState('');
@@ -137,6 +139,9 @@ export default function Workspace({ projectId, projects, series = [], onProjects
     }
   }
 
+  // categories with nothing in them yet are tucked away (the New Entry window still lists them all)
+  const hiddenCount = showEmpty ? 0 : categories.filter((c) => !c.entry_count && c.id !== categoryId).length;
+
   async function newEntry() {
     const values = await dialogs.form({
       title: isGlobal ? 'New Global Entry' : 'New Entry',
@@ -218,12 +223,14 @@ export default function Workspace({ projectId, projects, series = [], onProjects
         <div className="header-actions">
           {!isGlobal && project && (
             <>
-              {projects.length > 1 && (
-                <button className="btn" onClick={() => setShowImport(true)} title="Bring characters, places and more from another book">📥 Bring from another book</button>
-              )}
               <button className="btn" onClick={() => setShowManage(true)}>🗂 Categories</button>
-              <button className="btn" onClick={editProject}>✏️ Edit</button>
-              <button className="btn btn-ghost-danger" onClick={deleteProject}>🗑 Delete</button>
+              <MoreMenu
+                items={[
+                  projects.length > 1 && { label: '📥 Bring from another book…', onClick: () => setShowImport(true), title: 'Bring characters, places and more from another book' },
+                  { label: '✏️ Edit name and description', onClick: editProject },
+                  { label: '🗑 Delete this book', onClick: deleteProject, danger: true },
+                ]}
+              />
             </>
           )}
         </div>
@@ -243,6 +250,7 @@ export default function Workspace({ projectId, projects, series = [], onProjects
           nodeId={storyNodeId}
           onSelectNode={setStoryNodeId}
           onOpenEntry={setEntryId}
+          onShown={onStoryChange}
           version={tick}
         />
       ) : (
@@ -251,7 +259,7 @@ export default function Workspace({ projectId, projects, series = [], onProjects
         <button className={`tab ${categoryId === null ? 'active' : ''}`} onClick={() => setCategoryId(null)}>
           ✦ All
         </button>
-        {categories.map((c) => (
+        {categories.filter((c) => showEmpty || c.entry_count > 0 || c.id === categoryId).map((c) => (
           <button
             key={c.id}
             className={`tab ${categoryId === c.id ? 'active' : ''}`}
@@ -261,11 +269,17 @@ export default function Workspace({ projectId, projects, series = [], onProjects
             {c.icon} {c.name} <span className="count">{c.entry_count}</span>
           </button>
         ))}
+        {hiddenCount > 0 && (
+          <button className="tab tab-add" onClick={() => setShowEmpty(true)} title="Show the categories that have nothing in them yet">⋯ {hiddenCount} empty</button>
+        )}
+        {showEmpty && (
+          <button className="tab tab-add" onClick={() => setShowEmpty(false)}>Hide empty</button>
+        )}
         <button className="tab tab-add" onClick={newCategory} title="Build a custom category">＋ Category</button>
         <InfoTip text={HELP.categoryTabs} />
       </div>
 
-      <div className="toolbar">
+      <div className="toolbar" data-tour="toolbar-cards">
         <input
           className="search"
           type="search"
@@ -276,10 +290,13 @@ export default function Workspace({ projectId, projects, series = [], onProjects
         <InfoTip text={HELP.search} />
         <div className="toolbar-actions">
           {category && !category.builtin && (
-            <>
-              <button className="btn" onClick={() => editCategory()}>✎ Edit Layout</button>
-              <button className="btn btn-ghost-danger" onClick={deleteCategory}>Delete Category</button>
-            </>
+            <MoreMenu
+              label="⋯ Category"
+              items={[
+                { label: '✎ Edit layout', onClick: () => editCategory() },
+                { label: '🗑 Delete category', onClick: deleteCategory, danger: true },
+              ]}
+            />
           )}
           {!isGlobal && (
             <>

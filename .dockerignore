@@ -7,3 +7,5 @@ demo-art
 .env
 .env.*
 *.log
+models
+quillkeep-settings

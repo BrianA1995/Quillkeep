@@ -9,9 +9,14 @@ const DEFAULTS = {
   theme: 'book', // 'book' (Old Book, default) | 'light' | 'dark' | 'system'
   gridSize: 'medium', // 'small' | 'medium' | 'large'
   aiEnabled: false, // AI assistant switch: nothing is ever sent while off
-  aiProvider: 'ollama', // see ai-providers.cjs
-  aiUrl: 'http://localhost:11434', // Ollama or OpenAI-compatible address
-  aiModel: 'llama3.1',
+  aiProvider: 'local', // see ai-providers.cjs
+  aiUrl: '', // OpenAI-compatible address
+  aiModel: '',
+  aiVisionModel: '', // a second model just for pictures ('' = aiModel does both)
+  aiCards: 'edit', // what the assistant may do with story cards: 'none' | 'read' | 'edit'
+  aiStory: 'none', // what it may do with the written story: 'none' | 'read' | 'edit'
+  modelsDir: '', // local models folder ('' = the default); only set by the desktop app's folder picker
+  enginePath: '', // llama-server chosen by the user ('' = models/llama.cpp)
   aiKeys: {}, // provider -> API key (encrypted on disk where the host supports it)
   aiProfiles: {}, // provider -> { model, url } remembered when switching providers
   aiReview: true, // show every AI change for approval before saving it
@@ -29,9 +34,10 @@ function cleanPatch(patch = {}) {
   if (['book', 'system', 'light', 'dark'].includes(patch.theme)) out.theme = patch.theme;
   if (['small', 'medium', 'large'].includes(patch.gridSize)) out.gridSize = patch.gridSize;
   if (typeof patch.aiEnabled === 'boolean') out.aiEnabled = patch.aiEnabled;
+  for (const k of ['aiCards', 'aiStory']) if (['none', 'read', 'edit'].includes(patch[k])) out[k] = patch[k];
   if (PROVIDERS[patch.aiProvider]) out.aiProvider = patch.aiProvider;
   if (typeof patch.aiUrl === 'string' && /^https?:\/\//.test(patch.aiUrl.trim())) out.aiUrl = patch.aiUrl.trim();
-  if (typeof patch.aiModel === 'string') out.aiModel = patch.aiModel.trim().slice(0, 200);
+  for (const k of ['aiModel', 'aiVisionModel']) if (typeof patch[k] === 'string') out[k] = patch[k].trim().slice(0, 200);
   if (typeof patch.sharePassword === 'string') {
     if (patch.sharePassword && patch.sharePassword.length < 4) throw new Error('Choose a password of at least 4 characters.');
     out.sharePassword = patch.sharePassword.slice(0, 200);
@@ -45,6 +51,7 @@ function cleanPatch(patch = {}) {
       if (!PROVIDERS[provider] || !p || typeof p !== 'object') continue;
       out.aiProfiles[provider] = {
         model: String(p.model || '').trim().slice(0, 200),
+        visionModel: String(p.visionModel || '').trim().slice(0, 200),
         url: /^https?:\/\//.test(String(p.url || '')) ? String(p.url).trim() : '',
       };
     }
@@ -81,6 +88,8 @@ function createSettings({ file, defaults = {}, secret = null }) {
     }
     cache = { ...DEFAULTS, ...defaults, ...stored };
     for (const [k, v] of Object.entries(defaults)) if (!cache[k]) cache[k] = v;
+    // Ollama was replaced by the built-in local models
+    if (cache.aiProvider === 'ollama') Object.assign(cache, { aiProvider: 'local', aiModel: '', aiUrl: '' });
     if (secret) {
       const open = (v) => {
         try {

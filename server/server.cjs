@@ -17,6 +17,7 @@ const { createStore } = require('../electron/store.cjs');
 const { createSettings, publicSettings } = require('../electron/settings-core.cjs');
 const { createHandlers, runHandler } = require('../electron/handlers.cjs');
 const ai = require('../electron/ai.cjs');
+const localModels = require('../electron/local-models.cjs');
 const { version } = require('../package.json');
 
 const DIST = path.join(__dirname, '..', 'dist');
@@ -158,9 +159,9 @@ async function startServer({ dataDir, libraryDir = null, password, port = 8080, 
     });
   }
 
-  async function makeThumbnails(entryId) {
+  async function makeThumbnails(images) {
     if (!sharp) return;
-    for (const img of store.getEntry(entryId).images.filter((i) => !i.thumb_path)) {
+    for (const img of images.filter((i) => !i.thumb_path)) {
       try {
         const rel = path.posix.join('thumbs', `${img.sha256}.jpg`);
         const full = currentLib().abs(rel);
@@ -208,15 +209,20 @@ async function startServer({ dataDir, libraryDir = null, password, port = 8080, 
     if (p === '/api/upload' && req.method === 'POST') {
       const entryId = url.searchParams.get('entryId');
       const groupId = url.searchParams.get('groupId') || null;
+      const nodeId = url.searchParams.get('nodeId'); // a story picture
       const name = path.basename(url.searchParams.get('name') || 'image').replace(/[^\w.\- ()]/g, '_') || 'image';
       const body = await readBody(req, MAX_UPLOAD);
       const dir = path.join(tmpDir, crypto.randomUUID());
       fs.mkdirSync(dir);
       try {
         fs.writeFileSync(path.join(dir, name), body);
-        const result = await runHandler(() => store.importImages(entryId, [path.join(dir, name)], groupId), []);
+        const file = path.join(dir, name);
+        const result = await runHandler(() => (nodeId ? store.addStoryImages(nodeId, [file]) : store.importImages(entryId, [file], groupId)), []);
         if (result.ok) {
-          await makeThumbnails(entryId);
+          const stored = nodeId
+            ? store.storyData(url.searchParams.get('projectId')).nodes.find((n) => n.id === nodeId).pictures
+            : store.getEntry(entryId).images;
+          await makeThumbnails(stored.map((i) => ({ ...i })));
           changed();
         }
         return send(res, 200, result);
@@ -278,8 +284,10 @@ async function startServer({ dataDir, libraryDir = null, password, port = 8080, 
 module.exports = { startServer };
 
 if (require.main === module) {
+  const data = process.env.STORY_DATA || path.join(__dirname, '..', 'data');
+  localModels.setDefaultDir(process.env.STORY_MODELS || path.join(data, 'models'));
   startServer({
-    dataDir: process.env.STORY_DATA || path.join(__dirname, '..', 'data'),
+    dataDir: data,
     libraryDir: process.env.STORY_LIBRARY || null,
     password: process.env.STORY_PASSWORD,
     port: Number(process.env.PORT) || 8080,

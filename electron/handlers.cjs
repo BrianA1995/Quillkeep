@@ -2,6 +2,7 @@
 // and the web server (HTTP), which only add their own host-specific actions.
 const { cardJson, projectJson } = require('./card-json.cjs');
 const { createExampleProject } = require('./example-project.cjs');
+const { publicSettings } = require('./settings-core.cjs');
 
 function createHandlers({ store, settings, ai, notify = () => {} }) {
   // AI assistant: refuses to run while switched off
@@ -13,7 +14,8 @@ function createHandlers({ store, settings, ai, notify = () => {} }) {
   // With review switched off, AI changes are saved straight away.
   const reviewOrApply = async (projectId, pending) => {
     const res = await pending;
-    if (settings.load().aiReview !== false || !res.proposals.length) return res;
+    // Changes to the writing always wait for the writer, whatever the review setting.
+    if (settings.load().aiReview !== false || !res.proposals.length || res.proposals.some((p) => p.type.startsWith('story'))) return res;
     const applied = ai.apply(store, projectId, res.proposals, ai.selectAll(res.proposals));
     notify('data:changed', applied);
     return { ...res, applied };
@@ -26,6 +28,8 @@ function createHandlers({ store, settings, ai, notify = () => {} }) {
     'projects:get': (id) => store.getProject(id),
     'projects:create': (data) => store.createProject(data),
     'projects:update': (id, data) => store.updateProject(id, data),
+    'projects:getStyle': (id) => store.getStyle(id),
+    'projects:setStyle': (id, style) => store.setStyle(id, style),
     'projects:delete': (id) => store.deleteProject(id),
     'projects:createExample': () => createExampleProject(store),
     'projects:importFromBook': (target, source, ids, opts) => store.importFromBook(target, source, ids, opts),
@@ -85,15 +89,54 @@ function createHandlers({ store, settings, ai, notify = () => {} }) {
     'story:setTerm': (projectId, term, entryId, groupId) => store.setStoryTerm(projectId, term, entryId, groupId),
     'story:removeTerm': (projectId, term) => store.removeStoryTerm(projectId, term),
 
+    'storyImages:update': (id, patch) => store.updateStoryImage(id, patch),
+    'storyImages:delete': (id) => store.deleteStoryImage(id),
+    'storyImages:reorder': (nodeId, ids) => store.reorderStoryImages(nodeId, ids),
+    'story:pictureMode': (nodeId, mode) => store.setPictureMode(nodeId, mode),
+
+    'chats:list': (projectId) => store.listChats(projectId),
+    'chats:get': (id) => store.getChat(id),
+    'chats:save': (chat) => store.saveChat(chat),
+    'chats:delete': (id) => store.deleteChat(id),
+
     'links:add': (fromId, toId, role) => store.addLink(fromId, toId, role),
     'links:update': (id, role) => store.updateLink(id, role),
     'links:remove': (id) => store.removeLink(id),
     'links:candidates': (entryId, projectId) => store.linkCandidates(entryId, projectId),
 
-    'ai:status': () => ai.status(settings.load()),
-    'ai:ask': (request) => reviewOrApply(request.projectId, ai.ask(store, aiOn(), request)),
+    'ai:status': async () => ({ ...(await ai.status(settings.load())), memory: ai.memory(settings.load()) }),
+    'ai:compact': (request) => ai.compact(aiOn(), request),
+    'ai:writeStory': async (request) => {
+      try {
+        return await ai.writeFullStory(store, aiOn(), { ...request, onProgress: (text) => notify('ai:progress', text) });
+      } finally {
+        notify('data:changed', { story: true }); // sections made before an error are still there
+      }
+    },
+    'ai:stopStory': () => ai.stopFullStory(),
+    'ai:ask': (request) => reviewOrApply(request.projectId, ai.ask(store, aiOn(), { ...request, onProgress: (text) => notify('ai:progress', text) })),
     'ai:fillFromImages': (request) => reviewOrApply(request.projectId, ai.fillFromImages(store, aiOn(), request)),
-    'ai:pull': (model) => ai.pullModel(settings.load(), model),
+    'ai:describePicture': (request) => ai.describeCardPicture(store, aiOn(), request),
+    'ai:getSectionPrompt': (request) => store.sectionPrompt(request.entryId, request.section),
+    'ai:setSectionPrompt': (request) => store.setSectionPrompt(request.entryId, request.section, request),
+    'ai:describeOutfit': (request) => ai.describeOutfit(store, aiOn(), request),
+    'ai:readPictures': (request) => ai.readStoryPictures(store, aiOn(), request),
+    'ai:writeFromPictures': (request) => ai.writeFromPictures(store, aiOn(), request),
+    'ai:download': (model) =>
+      ai.download(settings.load(), model, () => {
+        // the first model downloaded becomes the one in use
+        const s = settings.load();
+        if (model === 'engine') {
+          // a chosen engine that has gone missing would hide the new one
+          if (s.enginePath) settings.save({ enginePath: '' });
+          return;
+        }
+        if (s.aiProvider === 'local' && !ai.scan(s).some((m) => m.id === s.aiModel)) {
+          settings.save({ aiModel: model });
+          notify('settings:changed', publicSettings(settings.load()));
+        }
+      }),
+    'ai:cancel': (model) => ai.cancelDownload(model),
     'ai:load': (model) => ai.loadModel(settings.load(), model),
     'ai:jobs': () => ai.jobs(),
     'cards:json': (id) => cardJson(store, id),
@@ -101,6 +144,9 @@ function createHandlers({ store, settings, ai, notify = () => {} }) {
     'projects:json': (projectId) => projectJson(store, projectId),
     // Also applies changes from a pasted card JSON, so it works with the AI off.
     'ai:apply': (projectId, proposals, selection) => {
+      if (proposals.some((p) => p.type.startsWith('story') && selection[p.id]) && aiOn().aiStory !== 'edit') {
+        throw new Error('The AI is not allowed to change the story (Preferences → AI).');
+      }
       const result = ai.apply(store, projectId, proposals, selection);
       notify('data:changed', result);
       return result;

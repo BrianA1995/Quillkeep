@@ -1,6 +1,10 @@
 // All story data operations. Every function works against the currently
 // open library (getLib() so the library can be swapped when the user moves it).
 const { randomUUID } = require('crypto');
+const { cleanParts, compose } = require('./outfit.cjs');
+const { cleanStyle } = require('./writing-style.cjs');
+const { cleanTags } = require('./picture-tags.cjs');
+const { defaultFor } = require('./section-prompts.cjs');
 const { templateFor, BUILTIN_CATEGORIES, PRESETS, normalizeTemplate } = require('./templates.cjs');
 
 const now = () => new Date().toISOString();
@@ -61,6 +65,49 @@ function createStore(getLib) {
 
   function getProject(id) {
     return requireRow('SELECT * FROM projects WHERE id = ?', [id], 'Project');
+  }
+
+  // The story's own writing style (see writing-style.cjs).
+  function getStyle(id) {
+    return cleanStyle(getProject(id).writing_style);
+  }
+  function setStyle(id, style) {
+    getProject(id);
+    db().tx(() => db().run('UPDATE projects SET writing_style = ? WHERE id = ?', [JSON.stringify(cleanStyle(style)), id]));
+    return getStyle(id);
+  }
+
+  // The AI prompt for one section of a card: the writer's own, or the built-in one.
+  function sectionPrompt(entryId, sectionKey) {
+    const entry = getEntry(entryId);
+    const section = entry.template.sections.find((s) => s.key === sectionKey);
+    if (!section) throw new Error('That section has no AI prompt.');
+    const built = defaultFor(section);
+    const own = db().get('SELECT prompt, use_pictures FROM ai_section_prompts WHERE category_id = ? AND section_key = ?', [entry.category_id, sectionKey]);
+    return {
+      prompt: own?.prompt?.trim() || built.prompt,
+      usePictures: own && own.use_pictures !== null ? !!own.use_pictures : built.usePictures,
+      isDefault: !own,
+      defaultPrompt: built.prompt,
+      categoryName: entry.category_name,
+    };
+  }
+  // Saves for every card of this card's category. An empty prompt with the default picture choice resets it.
+  function setSectionPrompt(entryId, sectionKey, { prompt = '', usePictures } = {}) {
+    const entry = getEntry(entryId);
+    const built = sectionPrompt(entryId, sectionKey);
+    const text = String(prompt).trim().slice(0, 3000);
+    const same = !text || text === built.defaultPrompt.trim();
+    db().tx(() => {
+      if (same && usePictures === defaultFor(entry.template.sections.find((s) => s.key === sectionKey)).usePictures) {
+        db().run('DELETE FROM ai_section_prompts WHERE category_id = ? AND section_key = ?', [entry.category_id, sectionKey]);
+      } else {
+        db().run('INSERT OR REPLACE INTO ai_section_prompts (category_id, section_key, prompt, use_pictures) VALUES (?, ?, ?, ?)', [
+          entry.category_id, sectionKey, same ? '' : text, usePictures === undefined ? null : usePictures ? 1 : 0,
+        ]);
+      }
+    });
+    return sectionPrompt(entryId, sectionKey);
   }
 
   const lastBook = (seriesId) =>
@@ -219,6 +266,7 @@ function createStore(getLib) {
       'SELECT i.file_path, i.thumb_path FROM images i JOIN entries e ON e.id = i.entry_id WHERE e.project_id = ?',
       [id]
     );
+    files.push(...db().all('SELECT s.file_path, s.thumb_path FROM story_images s JOIN story_nodes n ON n.id = s.node_id WHERE n.project_id = ?', [id]));
     db().tx(() => {
       db().run('DELETE FROM entries WHERE project_id = ?', [id]);
       db().run('DELETE FROM projects WHERE id = ?', [id]);
@@ -379,7 +427,7 @@ function createStore(getLib) {
       `SELECT g.*, (SELECT COUNT(*) FROM images i WHERE i.group_id = g.id) AS image_count
        FROM image_groups g WHERE g.entry_id = ? ORDER BY g.sort_order, g.created_at`,
       [id]
-    );
+    ).map(withParts);
     entry.links = db().all(
       `SELECT l.id, l.role, l.to_entry_id AS entry_id, o.name, o.project_id, c.icon AS category_icon,
               c.name AS category_name, COALESCE(pi.thumb_path, pi.file_path) AS cover
@@ -534,9 +582,9 @@ function createStore(getLib) {
       for (const g of db().all('SELECT * FROM image_groups WHERE entry_id = ?', [id])) {
         groupMap[g.id] = randomUUID();
         db().run(
-          `INSERT INTO image_groups (id, entry_id, name, description, usage, sort_order, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          [groupMap[g.id], newId, g.name, g.description, g.usage, g.sort_order, t]
+          `INSERT INTO image_groups (id, entry_id, name, description, usage, sort_order, created_at, parts)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          [groupMap[g.id], newId, g.name, g.description, g.usage, g.sort_order, t, g.parts || '']
         );
       }
       const images = db().all('SELECT * FROM images WHERE entry_id = ? ORDER BY sort_order', [id]);
@@ -636,9 +684,10 @@ function createStore(getLib) {
   function updateImage(id, patch) {
     const img = requireRow('SELECT * FROM images WHERE id = ?', [id], 'Image');
     db().tx(() =>
-      db().run('UPDATE images SET view_label = ?, caption = ? WHERE id = ?', [
+      db().run('UPDATE images SET view_label = ?, caption = ?, ai_description = ? WHERE id = ?', [
         patch.view_label !== undefined ? String(patch.view_label) : img.view_label,
         patch.caption !== undefined ? String(patch.caption) : img.caption,
+        patch.ai_description !== undefined ? String(patch.ai_description).slice(0, 2000) : img.ai_description,
         id,
       ])
     );
@@ -671,11 +720,12 @@ function createStore(getLib) {
 
   // Thumbnails made after import (the web server makes them asynchronously).
   function attachThumbnail(filePath, thumbPath, width, height) {
-    db().tx(() =>
+    db().tx(() => {
       db().run('UPDATE images SET thumb_path = ?, width = COALESCE(width, ?), height = COALESCE(height, ?) WHERE file_path = ? AND thumb_path IS NULL', [
         thumbPath, width, height, filePath,
-      ])
-    );
+      ]);
+      db().run('UPDATE story_images SET thumb_path = ? WHERE file_path = ? AND thumb_path IS NULL', [thumbPath, filePath]);
+    });
   }
 
   function getImage(id) {
@@ -824,19 +874,35 @@ function createStore(getLib) {
     return db().get('SELECT * FROM image_groups WHERE id = ?', [id]);
   }
 
+  // parts: the pieces of an outfit; the description is rewritten from them.
+  const withParts = (g) => ({ ...g, parts: cleanParts(g.parts || (g.description ? { notes: g.description } : '')) });
+
   function updateGroup(id, patch) {
     const g = requireRow('SELECT * FROM image_groups WHERE id = ?', [id], 'Image group');
     const name = patch.name !== undefined ? String(patch.name).trim() : g.name;
     if (!name) throw new Error('Name is required');
+    let parts = g.parts;
+    let description = patch.description !== undefined ? String(patch.description) : g.description;
+    if (patch.parts !== undefined) {
+      const clean = cleanParts({ ...withParts(g).parts, ...patch.parts });
+      parts = JSON.stringify(clean);
+      description = compose(clean);
+    } else if (patch.description !== undefined && g.parts) {
+      // a whole new description replaces the pieces: it is kept as the outfit's notes, so a later edit does not lose it
+      const clean = cleanParts({ notes: description });
+      parts = JSON.stringify(clean);
+      description = compose(clean);
+    }
     db().tx(() =>
-      db().run('UPDATE image_groups SET name = ?, description = ?, usage = ? WHERE id = ?', [
+      db().run('UPDATE image_groups SET name = ?, description = ?, usage = ?, parts = ? WHERE id = ?', [
         name,
-        patch.description !== undefined ? String(patch.description) : g.description,
+        description,
         patch.usage !== undefined ? String(patch.usage) : g.usage,
+        parts,
         id,
       ])
     );
-    return db().get('SELECT * FROM image_groups WHERE id = ?', [id]);
+    return withParts(db().get('SELECT * FROM image_groups WHERE id = ?', [id]));
   }
 
   // Deleting a group keeps its images (they become ungrouped) unless deleteImages is true.
@@ -1022,8 +1088,17 @@ function createStore(getLib) {
         (groups[g.entry_id] ||= []).push({ id: g.id, name: g.name, cover: g.cover });
       }
     }
+    const pictures = {};
+    for (const i of db().all(
+      'SELECT s.* FROM story_images s JOIN story_nodes n ON n.id = s.node_id WHERE n.project_id = ? ORDER BY s.sort_order, s.created_at',
+      [projectId]
+    )) {
+      (pictures[i.node_id] ||= []).push({ ...i, tags: cleanTags(i.tags) });
+    }
     return {
-      nodes: db().all('SELECT * FROM story_nodes WHERE project_id = ? ORDER BY sort_order, created_at', [projectId]),
+      nodes: db()
+        .all('SELECT * FROM story_nodes WHERE project_id = ? ORDER BY sort_order, created_at', [projectId])
+        .map((n) => ({ ...n, pictures: pictures[n.id] || [] })),
       terms: db().all('SELECT term, entry_id, group_id FROM story_terms WHERE project_id = ?', [projectId]),
       entries: entries.map((e) => ({
         id: e.id, name: e.name, kind: e.category_kind, icon: e.category_icon, summary: e.summary,
@@ -1084,7 +1159,121 @@ function createStore(getLib) {
 
   function deleteStoryNode(id) {
     storyNode(id);
+    // pictures of this section and of everything inside it
+    const files = db().all(
+      `WITH RECURSIVE inside(id) AS (SELECT ? UNION ALL SELECT n.id FROM story_nodes n JOIN inside ON n.parent_id = inside.id)
+       SELECT file_path, thumb_path FROM story_images WHERE node_id IN (SELECT id FROM inside)`,
+      [id]
+    );
     db().tx(() => db().run('DELETE FROM story_nodes WHERE id = ?', [id]));
+    lib().removeUnusedFiles(files);
+  }
+
+  // ---------- Story pictures ----------
+  const storyImage = (id) => requireRow('SELECT * FROM story_images WHERE id = ?', [id], 'Picture');
+
+  // Pictures are added after the ones already there, in file name order.
+  function addStoryImages(nodeId, paths) {
+    const node = storyNode(nodeId);
+    const name = (p) => require('path').basename(p);
+    const errors = [];
+    const prepared = [];
+    for (const p of [...paths].sort((a, b) => name(a).localeCompare(name(b), undefined, { numeric: true }))) {
+      try {
+        prepared.push(lib().importFile(p));
+      } catch (err) {
+        errors.push(`${name(p)}: ${err.message}`);
+      }
+    }
+    const ids = [];
+    if (prepared.length) {
+      db().tx(() => {
+        let order = db().get('SELECT COALESCE(MAX(sort_order), -1) AS m FROM story_images WHERE node_id = ?', [nodeId]).m;
+        for (const meta of prepared) {
+          const id = randomUUID();
+          ids.push(id);
+          order += 1;
+          db().run(
+            'INSERT INTO story_images (id, node_id, file_path, thumb_path, original_name, sha256, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [id, nodeId, meta.file_path, meta.thumb_path, meta.original_name, meta.sha256, order, now()]
+          );
+        }
+        touchProject(node.project_id);
+      });
+    }
+    return { imported: prepared.length, errors, ids };
+  }
+
+  function updateStoryImage(id, { note, seen, tags, sameMoment }) {
+    const img = storyImage(id);
+    // only cards that exist, and outfits that belong to them
+    const kept = tags === undefined ? img.tags : JSON.stringify(
+      cleanTags(tags).filter((t) => {
+        const e = db().get('SELECT id FROM entries WHERE id = ?', [t.entryId]);
+        if (!e) return false;
+        if (t.groupId && !db().get('SELECT id FROM image_groups WHERE id = ? AND entry_id = ?', [t.groupId, t.entryId])) t.groupId = null;
+        return true;
+      })
+    );
+    db().tx(() =>
+      db().run('UPDATE story_images SET note = ?, seen = ?, tags = ?, same_moment = ? WHERE id = ?', [
+        note !== undefined ? String(note).slice(0, 1000) : img.note,
+        seen !== undefined ? String(seen).slice(0, 2000) : img.seen,
+        kept,
+        sameMoment === undefined ? img.same_moment : sameMoment ? 1 : 0,
+        id,
+      ])
+    );
+    return { ...storyImage(id), tags: cleanTags(storyImage(id).tags) };
+  }
+
+  function deleteStoryImage(id) {
+    const img = storyImage(id);
+    db().tx(() => db().run('DELETE FROM story_images WHERE id = ?', [id]));
+    lib().removeUnusedFiles([img]);
+  }
+
+  function reorderStoryImages(nodeId, ids) {
+    db().tx(() => ids.forEach((id, i) => db().run('UPDATE story_images SET sort_order = ? WHERE id = ? AND node_id = ?', [i, id, nodeId])));
+  }
+
+  // All of a section's pictures as views of one moment ('views'), or each its own moment ('sequence').
+  function setPictureMode(nodeId, mode) {
+    storyNode(nodeId);
+    db().tx(() => {
+      db().run('UPDATE story_nodes SET picture_mode = ? WHERE id = ?', [mode === 'views' ? 'views' : 'sequence', nodeId]);
+      const ids = db().all('SELECT id FROM story_images WHERE node_id = ? ORDER BY sort_order, created_at', [nodeId]).map((r) => r.id);
+      ids.forEach((id, i) => db().run('UPDATE story_images SET same_moment = ? WHERE id = ?', [mode === 'views' && i > 0 ? 1 : 0, id]));
+    });
+  }
+
+  // ---------- Saved AI conversations ----------
+  const listChats = (projectId = null) =>
+    db().all('SELECT id, title, updated_at FROM ai_chats WHERE project_id IS ? ORDER BY updated_at DESC, rowid DESC', [projectId]);
+
+  function getChat(id) {
+    const chat = requireRow('SELECT * FROM ai_chats WHERE id = ?', [id], 'Chat');
+    return { ...chat, messages: JSON.parse(chat.messages) };
+  }
+
+  // Creates the chat when it has no id yet; returns the id.
+  function saveChat({ id, projectId = null, title = '', messages = [], summary = '', summarized = 0 }) {
+    const chatId = id || randomUUID();
+    const t = now();
+    db().tx(() => {
+      db().run('INSERT OR IGNORE INTO ai_chats (id, project_id, created_at, updated_at) VALUES (?, ?, ?, ?)', [chatId, projectId, t, t]);
+      db().run('UPDATE ai_chats SET title = ?, messages = ?, summary = ?, summarized = ?, updated_at = ? WHERE id = ?', [
+        String(title).slice(0, 80), JSON.stringify(messages), String(summary), summarized, t, chatId,
+      ]);
+    });
+    return chatId;
+  }
+
+  const deleteChat = (id) => db().tx(() => db().run('DELETE FROM ai_chats WHERE id = ?', [id]));
+
+  function storyImageForAi(id) {
+    const img = storyImage(id);
+    return lib().imageForAi(img.file_path, img.thumb_path);
   }
 
   function reorderStoryNodes(ids) {
@@ -1112,7 +1301,9 @@ function createStore(getLib) {
   return {
     listSeries, createSeries, updateSeries, deleteSeries, reorderBooks, importFromBook,
     storyData, createStoryNode, updateStoryNode, deleteStoryNode, reorderStoryNodes, setStoryTerm, removeStoryTerm,
-    listProjects, getProject, createProject, updateProject, deleteProject,
+    addStoryImages, updateStoryImage, deleteStoryImage, reorderStoryImages, setPictureMode, storyImageForAi,
+    listChats, getChat, saveChat, deleteChat,
+    listProjects, getProject, createProject, updateProject, deleteProject, getStyle, setStyle, sectionPrompt, setSectionPrompt,
     listCategories, createCategory, updateCategory, deleteCategory,
     listEntries, getEntry, createEntry, updateEntry, deleteEntry, reorderEntries,
     makeGlobal, copyEntry, linkGlobals, unlinkGlobal, availableGlobals,

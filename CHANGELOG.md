@@ -5,6 +5,106 @@ Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 
 ## [Unreleased]
 
+### Changed
+- **New walkthrough** (22 steps) covering the revamped screens: category tabs, the ⋯ More menus, chapter pictures and moments, tagging, the AI panel, Create full story and Writing style. The User Guide (PDF) has new text and screenshots to match.
+- Tagging a character in a picture can say **what they are wearing there** (and save it as a new outfit), so a dress that is cut off by the picture is not read as a top.
+- **Pictures: sequence and views in one chapter.** The per-section "Moments in order / Views of one scene" switch is
+  gone. Right-click a picture → **Same moment as the picture before** makes it another view of that moment (numbered 2, 2b, 2c);
+  the rest stay a sequence. Older sections set to "views" keep their grouping. Works in Write from pictures, chat and Create full story.
+- **Create full story: tagging is easier to see.** Right-click a word without highlighting it, and the cards named in each box are
+  listed under it (a word you tagged has a × to forget it).
+- Less clutter: a card's and a book's secondary buttons are in one **⋯ More** menu, a custom category's Edit layout and
+  Delete are in **⋯ Category**, the story outline's row buttons are one **⋯** (or right-click), and categories with
+  nothing in them are tucked behind **⋯ N empty**.
+- Each copy of the app keeps its own preferences, in a `quillkeep-settings` folder beside it. A new copy
+  starts with the defaults.
+- **Ollama is no longer built in.** Ollama users can connect through the OpenAI-compatible service
+  (`http://localhost:11434/v1`).
+
+### Added
+- Local AI models run from a **models** folder with llama.cpp's `llama-server`; any `.gguf` model put there is listed.
+- Preferences → AI lists models as downloaded or not, with download buttons for two suggested ones
+  (Qwen 3.5 9B and 4B), progress, stop and resume.
+- **Download engine** button in Preferences → AI: downloads, checks and unpacks `llama-server` (Windows).
+- **The AI and your writing** (off until allowed in Preferences → AI): **Add story parts** chooses which chapters,
+  scenes or the whole story it sees or edits; it can add to a section, rewrite a passage or create new sections,
+  always with your approval.
+- Optional second **model for looking at pictures**, separate from the model that writes.
+- **✨ Fill all sections** on a card sends each section to the AI one at a time, then shows everything for approval.
+- **✨ Fill all outfits** describes each outfit picture, then each outfit as a whole, one request at a time.
+- Outfit and character pictures are described as the outfit (clothes, shoes, hair, makeup, accessories) or the
+  person only, never the background.
+- Filling in a card now sends **each section as its own request** with its own message, so Personality, Background and
+  the rest are written from the story and the card's connections instead of repeating the picture. Only Appearance,
+  Setting and Basics look at the pictures by default, anything the AI leaves out is asked for again, and Overview also writes the one-line summary.
+- **Right-click a section → Edit AI prompt** (or the ✎ AI prompt button) changes that section's message for every card
+  of that category, and whether it may look at the pictures.
+- **Spell check**: misspelled words are underlined and a right-click offers corrections, "Add to dictionary" and cut/copy/paste.
+- `npm run package` also builds **Quillkeep-Windows-with-AI.zip** (the engine and the Qwen 3.5 9B model included) when they are in `releasemodels`.
+- **Stories written from pictures are stories, not rewordings**: the picture description is now given to the AI as the situation to draw on, with instructions to invent dialogue, action and what leads to and from the moment. If the result still repeats the description, it is sent back once to be rewritten.
+- **Create full story and Writing style are always in view** in the AI panel (they were hidden inside the folded Context section).
+- **More dependable local AI**: if the local AI stops mid-request (for example out of graphics memory) it is started again once, with a clear message if it still fails. A rewrite that quotes the wrong passage is asked again with the exact passage; a question such as "how could I make this tenser?" is answered as advice, not as story prose; scenes far over the length are cut back to a whole sentence; later scenes no longer start by re-introducing the place.
+- **Code tidy-up**: one shared set of text helpers, one right-click menu hook, one place that remembers panel settings.
+- **Pictures and tags in Create full story**: each chapter can hold pictures (the same picture window as the Story tab: notes, "who is in it" tags, Fill with AI), and the AI plans and writes the chapter around them without retelling them. Highlight any word in the plan and right-click it to tag it as a card or outfit, like everywhere else.
+- **📚 Create full story**: in the AI panel, give the story a premise and say what each chapter is about (add as many chapters as you like), pick how many scenes per chapter, and the AI plans each chapter and writes every scene as its own new section, one after another, each following on from the last. It runs in the background with progress shown and a Stop button; what is written so far stays. Nothing you already wrote is touched, and everything can be edited afterwards. Needs Story set to "Can see and edit".
+- **Two models, the way they were meant to work**: the story model (Muse) does the writing, the cards and the checking; the second model (Qwen) only reads pictures and describes them. (A short-lived change that sent card filling to Qwen is undone.) Card sections are capped and retried once if a story model runs on past the end of the form.
+- **Scene length setting**: ✍ Writing style for this story has "Length of each scene, in words" (default 500). When the AI writes several scenes it aims for that, and anything far longer is cut back to a whole paragraph. A model that never stops is also cut off.
+- **Progress while writing several scenes**: the panel says "Planning 3 scenes…" and "Writing Scene 2 (2 of 3), then checking it…" instead of just "Thinking…".
+- **The AI checks its own writing**: the story is read back against what you asked for and what the cards say (a secret stays secret, what happens in a picture note happens). If it breaks them it is written again once with the problem named.
+- **No more silent "nothing happened"**: if you ask for a change and the AI replies without making one, it is asked again, and you are told if it still did not. A question never changes anything.
+- **Pick exactly which story sections the AI gets**: in ＋ Add story parts, each section is chosen on its own (Scene 1 of Chapter 3 and Scene 4 of Chapter 1, nothing else). Tick "with everything inside" to include a chapter's scenes. Each is "Can see" or "Can see and edit", and there is a search box.
+- **"Write scene 1, 2 and 3" now writes three scenes**: the AI plans the scenes first, then writes each one in its own request and saves each as its own new section, following on from the one before. Before, it wrote one long piece and called it three scenes.
+- **Rewrites find the right paragraph** even when the AI quotes it slightly wrong, so "make Earl nervous in the middle paragraph" no longer fails with a skipped change.
+- **Overview fills in again**: a section whose field has the same name as the section (Overview) came back empty.
+- **Muse 12B** (a story-writing model) is in the model list, to download and use for writing, with Qwen for pictures. The package with AI includes both models.
+- **Tag who or what is in a story picture**: in a picture's window, highlight a word in your note (like "the knight") and
+  right-click it, or use "Tag who or what is in it". Pick the card, the outfit shown there and which one in the picture.
+  The AI is told, brings that card in even if it is not in Context, and uses the outfit you chose.
+- **Right-click highlighted text in any card field → Link to a card…** adds a connection (the words become its role).
+- **Right-click highlighted text in the story → Tag as a card…** picks any card (character, place, thing) and, for cards with
+  outfits, areas or variants, which one is worn at that spot and which one the word always means. Also New card… and Don't tag.
+- **✍ Writing style for this story** (AI panel): how much to describe (Spare is the default), tone, voice, words to use and
+  to avoid, other rules and a sample of your own writing. It is kept with each story and sent with everything the AI
+  writes; a passage that uses an avoided word is rewritten once.
+- What you write under a story picture ("what happens") now outranks what the AI read in the picture.
+- A character's **outfit** is now a set of pieces (top, bottom, shoes, hair, makeup, jewellery, accessories…) instead
+  of one block of text, with a **One-piece** tick for dresses and leotards. The AI fills the empty pieces from the outfit's pictures.
+- A card's gallery keeps **Main images** apart from its **Outfits** (areas, shots, variants).
+- **Only chat about card pictures** in the AI panel: a plain conversation about the pictures of the cards in context.
+- **Pictures on chapters and scenes**, as moments in order or views of one scene, with notes. The AI reads each
+  once (you can correct what it saw) and can write the section from them, one moment at a time.
+- **Saved chats** per project with New, History and delete; a memory meter with a warning, **Compact**
+  (automatic when full) and a hard limit.
+- **Tag cards and outfits** in the chat with `@`, or pick the outfit on a card in context.
+- Shorter, simpler prompts for story-writing requests (**Task** chooses), which helps small models.
+- Story writing no longer recites reference notes: card picture labels and camera angles are kept out, and a
+  passage that still talks about views is rewritten once.
+- The AI panel's context folds into one line, leaving more room for the chat.
+
+### Fixed
+- Deleting a card that was tagged in a story picture no longer makes every AI request fail.
+- With Story cards set to No access, writing scenes no longer reads the cards tagged in pictures.
+- OpenAI's newer models work again (they need max_completion_tokens).
+- An outfit's description written by the AI no longer hides behind, or is lost to, the old pieces.
+- Models without a built-in chat template (some Mistral-style downloads) answer properly.
+- Model folders that are shortcuts to another drive are found.
+- A text-only model asked to fill a picture section now says it needs a model that sees pictures.
+- A slow chat save can no longer attach a new chat to the old one.
+- Create full story only renames an existing chapter when you typed its title, and the outline refreshes even if a run stops part-way.
+- “Entry not found” when the AI panel still remembered a card that had been deleted.
+- Every picture, on cards and on story sections, has a Description with its own ✨ Fill with AI button; writing from
+  pictures now sends the AI the picture as well as the words.
+- Card page tidied: ✨ Fill with AI for the whole card or one section (with or without pictures), pictures can be
+  hidden, section chips removed, and suggested changes are grouped by section.
+- Asking for characters or places “for this story” now makes cards instead of a new chapter; plain questions no
+  longer add to the story.
+- Cards the AI proposes are no longer lost when it names the category instead of its id, or duplicated.
+- Writing no longer recites card picture notes view by view.
+- Asking the AI to write in a section no longer fails when it tries to create that section again.
+- Deleting an AI chat now deletes it: confirming no longer reloads the chat.
+- Card and outfit pictures are used only for how someone looks when writing. The scene comes from the
+  section's pictures, or is made up if it has none.
+
 ### Planned (next stage)
 - Network version package (sharing on the home network with a password).
 

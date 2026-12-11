@@ -53,6 +53,7 @@ function StoryApp({ onSignOut }) {
   const tourChecked = useRef(false);
   const [aiOpen, setAiOpen] = useState(true);
   const [openEntryId, setOpenEntryId] = useState(null);
+  const [openStoryId, setOpenStoryId] = useState(null);
   const [openRequest, setOpenRequest] = useState(null);
   const [dataVersion, setDataVersion] = useState(0);
   const aiEnabled = !!info?.settings?.aiEnabled;
@@ -350,6 +351,7 @@ function StoryApp({ onSignOut }) {
             onProjectsChanged={refresh}
             onLeave={() => setView({ screen: 'home' })}
             onEntryChange={setOpenEntryId}
+            onStoryChange={setOpenStoryId}
             openRequest={openRequest}
             dataVersion={dataVersion}
             onOpenProject={(id) => setView({ screen: 'workspace', projectId: id })}
@@ -364,6 +366,9 @@ function StoryApp({ onSignOut }) {
           onOpenEntry={(id) => setOpenRequest({ id, n: Date.now() })}
           onClose={() => setAiOpen(false)}
           reviewOn={info?.settings?.aiReview !== false}
+          cardsAccess={info?.settings?.aiCards || 'edit'}
+          storyAccess={info?.settings?.aiStory || 'none'}
+          storyNodeId={openStoryId}
         />
       )}
       {aiEnabled && view.screen === 'workspace' && !aiOpen && (

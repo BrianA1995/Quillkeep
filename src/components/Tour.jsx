@@ -12,7 +12,7 @@ const STEPS = [
     go: 'home',
     icon: '📖',
     title: 'Welcome to Quillkeep',
-    text: 'Plan and write your stories: characters, places, items and the story itself, all linked together. This walkthrough shows you every part. Leave it any time with Skip.',
+    text: 'Plan and write your stories: characters, places, items and the story itself, all linked together, with an optional AI helper that runs on your own computer. This walkthrough shows every part. Leave it any time with Skip.',
   },
   {
     target: 'new-project',
@@ -38,7 +38,12 @@ const STEPS = [
   {
     target: 'categories',
     title: 'Categories',
-    text: 'Cards are sorted into categories. Click one to see only those cards, use ＋ Add to make a new card, and 🗂 Categories (top right) to switch categories on or off or design your own.',
+    text: 'Cards are sorted into categories. Only the ones with cards in them are shown; “⋯ empty” reveals the rest, and “＋ Category” designs your own. 🗂 Categories (top right) switches categories on or off.',
+  },
+  {
+    target: 'toolbar-cards',
+    title: 'Search and new cards',
+    text: 'Search finds names, descriptions, tags and picture captions. “＋ New …” makes a card in the category you are looking at, and “🌐 Add from Global” brings in a shared one.',
   },
   {
     target: 'cards',
@@ -49,23 +54,28 @@ const STEPS = [
     go: 'card',
     target: 'profile',
     title: 'A card’s details',
-    text: 'The heart of a card: sections that fit its kind (a character has Basics, Appearance, Personality, Background, Story Arc…). Fill in as much as you like; it saves as you type.',
+    text: 'The heart of a card: sections that fit its kind (a character has Basics, Appearance, Personality, Background, Story Arc…). Fill in as much as you like; it saves as you type. With the AI on, “✨ Fill with AI” and “Fill all sections” write them for you to approve.',
   },
   {
     target: 'gallery',
     title: 'Pictures and outfits',
-    text: 'Drag pictures in, then click one to see it full size. Characters can have outfits (places have areas, items have variants), each with its own pictures and description.',
+    text: 'Drag pictures in, then click one to see it full size. Characters can have outfits (places have areas, items have variants), each with its own pictures and pieces: top, bottom, shoes, makeup and more.',
   },
   {
     target: 'card-actions',
-    title: 'Card tools',
-    text: '✨ Fill from Pictures lets the AI fill in the card from its pictures. { } JSON shows the card in the format AI tools read and write. You can also copy the profile or share the card with every project.',
+    title: 'The ⋯ More menu',
+    text: 'Copy the profile as text, edit the card as JSON, share it with every project (Make global), or delete it. Everything you do not use every day lives in menus like this one, to keep the screen clear.',
   },
   {
     go: 'story',
     target: 'outline',
     title: 'The outline',
-    text: 'Your story in drop-downs: a story holds acts, acts hold chapters, chapters hold scenes. ＋ adds a part inside, ↑ ↓ reorder. Click any line to write in it.',
+    text: 'Your story in drop-downs: a story holds acts, acts hold chapters, chapters hold scenes. Click a line to write in it. Use ⋯ on a line, or right-click it, to add inside, move up or down, or delete.',
+  },
+  {
+    target: 'story-pictures',
+    title: 'Pictures for a chapter',
+    text: 'Add pictures of what a chapter or scene is about, in the order things happen, with a short note under each. Right-click a picture and choose “Same moment as the picture before” to make it another view of that moment (numbered 2, 2b…), so one chapter can mix a sequence with several angles. Right-click a word in a note to tag who is in it, and what they are wearing.',
   },
   {
     target: 'toolbar',
@@ -75,7 +85,7 @@ const STEPS = [
   {
     target: 'cast',
     title: 'Names tag themselves',
-    text: 'Card names in your writing are underlined automatically, and outfits are tagged next to their character. Everyone in the section is listed here. Select any words and use “Tag as…” to tag them yourself.',
+    text: 'Card names in your writing are underlined automatically, and outfits are tagged next to their character. Everyone in the section is listed here. Select any word and right-click it to tag it as a card yourself; it is remembered for the whole story and for the AI.',
   },
   {
     target: 'export',
@@ -86,12 +96,24 @@ const STEPS = [
     go: 'home',
     target: 'ai',
     title: 'The AI helper (optional)',
-    text: 'Switch it on when you want help creating and filling in cards, and off when you don’t. It only sees the cards you give it, and you approve every change first.',
+    text: 'Switch it on when you want help and off when you don’t. It only sees the cards and story parts you allow, and you approve every change first. Choose what it may see or edit in Preferences → AI.',
   },
   {
+    go: 'story',
+    target: 'ai-panel',
+    title: 'Chatting with the AI',
+    text: 'Ask for a new card, a question about your story, or a rewrite. Type @ to tag a card or an outfit. The Context line shows which cards and which part of the story it can see. Nothing changes until you approve it.',
+  },
+  {
+    target: 'ai-actions',
+    title: 'Writing with the AI',
+    text: '🖼 “Write from pictures” turns a chapter’s pictures into scenes. 📚 “Create full story” plans chapters and writes the whole story one scene at a time, with pictures and tagged cards if you add them. ✍ “Writing style” sets the tone, detail and scene length for this story.',
+  },
+  {
+    go: 'home',
     target: 'prefs',
     title: 'Preferences',
-    text: 'Choose the look, where your library is saved, and make backups. Under “AI”, pick a free model on your own computer or an online one with an API key.',
+    text: 'Choose the look, where your library is saved, and make backups. Under “AI”, download the engine and a model to run on your own computer, or use an online one with an API key. You can pick one model for writing and another that looks at pictures.',
   },
   {
     target: isWeb ? 'help' : undefined, // desktop: Help is in the window's menu bar

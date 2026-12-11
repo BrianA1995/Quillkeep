@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { imgUrl } from '../api.js';
 
 // AI (or pasted JSON) changes waiting for approval: one block per card, with a
@@ -30,6 +31,9 @@ function Proposal({ p, sel, setSel, disabled }) {
   const head =
     p.type === 'create' ? <>✨ New {p.categoryIcon} <strong>{p.name}</strong> <span className="meta">in {p.categoryName}</span></>
     : p.type === 'update' ? <>✎ Update {p.categoryIcon} <strong>{p.name}</strong></>
+    : p.type === 'story_append' ? <>📖 Add to the end of <strong>{p.title}</strong></>
+    : p.type === 'story_replace' ? <>📖 Rewrite a passage in <strong>{p.title}</strong></>
+    : p.type === 'story_new_section' ? <>📖 New section <strong>{p.title}</strong>{p.parentTitle && <span className="meta"> inside {p.parentTitle}</span>}</>
     : p.type === 'group' ? <>✎ {p.categoryIcon} {p.name}: <strong>{p.groupName}</strong></>
     : p.type === 'image' ? <>🖼 Describe a picture of <strong>{p.name}</strong>{p.label && <span className="meta"> ({p.label})</span>}</>
     : <>🔗 <strong>{p.fromName}</strong> → <strong>{p.toName}</strong>{p.role && <span className="meta"> as {p.role}</span>}</>;
@@ -39,6 +43,12 @@ function Proposal({ p, sel, setSel, disabled }) {
         <input type="checkbox" disabled={disabled} checked={isOn('all')} onChange={() => flip('all')} />
         <span>{head}</span>
       </label>
+      {p.type.startsWith('story') && isOn('all') && (
+        <div className="proposal-changes" style={{ whiteSpace: 'pre-wrap' }}>
+          {p.before && <div><s className="before">{p.before}</s></div>}
+          <div>{p.value}</div>
+        </div>
+      )}
       {p.type === 'image' && isOn('all') && (
         <div className="proposal-changes proposal-image">
           <img src={imgUrl(p.thumb)} alt="" />
@@ -58,14 +68,17 @@ function Proposal({ p, sel, setSel, disabled }) {
             </label>
           )}
           {p.changes.map((c, i) => (
-            <label key={i} className="change">
-              <input type="checkbox" disabled={disabled} checked={isOn(i)} onChange={() => flip(i)} />
-              <span>
-                <span className="meta">{c.sectionTitle} › {c.label}:</span>{' '}
-                {c.before ? <><s className="before">{show(c.before)}</s> → </> : null}
-                {show(c.value)}
-              </span>
-            </label>
+            <Fragment key={i}>
+              {c.sectionTitle !== p.changes[i - 1]?.sectionTitle && <div className="change-section">{c.sectionTitle}</div>}
+              <label className="change">
+                <input type="checkbox" disabled={disabled} checked={isOn(i)} onChange={() => flip(i)} />
+                <span>
+                  <span className="meta">{c.label}:</span>{' '}
+                  {c.before ? <><s className="before">{show(c.before)}</s> → </> : null}
+                  {show(c.value)}
+                </span>
+              </label>
+            </Fragment>
           ))}
         </div>
       )}

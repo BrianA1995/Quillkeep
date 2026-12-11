@@ -8,4 +8,8 @@ release/
 Thumbs.db
 .DS_Store
 demo-art/
+# AI models and the llama.cpp engine (large downloads)
+/models/
+# this copy's preferences (may hold API keys)
+/quillkeep-settings/
 data/
